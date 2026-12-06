@@ -37,4 +37,8 @@
 4. Sebelum rilis: bundle font Inter + Amiri, putuskan soal blur glass.
 
 ## Catatan Bug Terselesaikan & Workaround
-- Belum ada catatan bug CI (belum ada CI run).
+- **CI run 47621241494 (2026-12-06, commit 7265334 "Release v11.2.9") GAGAL di `:app:mergeReleaseResources`:** AAPT `Failed to flatten XML for resource 'app_name' — Invalid unicode escape sequence in string`. Penyebab: `strings.xml` berisi `Al-Qur'an Pro` dengan apostrof lurus yang TIDAK di-escape — di Android string resource apostrof wajib `\'`. Perbaikan: `Al-Qur\'an Pro`. Aturan: jangan pernah pakai apostrof mentah di `res/values/*.xml`; cek juga jangan ada kutip unicode (U+2019) di res.
+- **Koreksi 1:1 kecil (2026-12-06, sebelum APK pertama):** padding konten Home 12dp -> 16dp (web `.page` padding 16px); border navbar/tab bar yang tadinya keliling diganti divider 0.5dp hanya bawah/atas (web `border-bottom` / `border-top` 0.5px).
+
+## Status CI Terakhir (update)
+- Run 47621241494 gagal (mergeReleaseResources, app_name apostrof). Perbaikan sudah di-push sebagai commit lanjutan; menunggu run berikutnya hijau.

@@ -64,8 +64,7 @@ fun YasinTopBar() {
         modifier = Modifier
             .fillMaxWidth()
             .height(54.dp)
-            .background(YasinColors.DarkGlassBackground)
-            .border(0.5.dp, YasinColors.DarkGlassBorder),
+            .background(YasinColors.DarkGlassBackground),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -74,6 +73,14 @@ fun YasinTopBar() {
             fontSize = 18.sp,
             fontWeight = FontWeight.SemiBold,
             color = YasinColors.DarkText
+        )
+        // Web: border-bottom 0.5px saja (bukan border keliling).
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(0.5.dp)
+                .background(YasinColors.DarkGlassBorder)
         )
     }
 }
@@ -89,9 +96,15 @@ fun YasinTabBar(
         modifier = Modifier
             .fillMaxWidth()
             .background(YasinColors.DarkGlassBackground)
-            .border(0.5.dp, YasinColors.DarkGlassBorder)
             .navigationBarsPadding()
     ) {
+        // Web: border-top 0.5px saja (bukan border keliling).
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(0.5.dp)
+                .background(YasinColors.DarkGlassBorder)
+        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -140,7 +153,7 @@ fun HomeContent(
             .fillMaxSize()
             .background(YasinColors.DarkBackground)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp, vertical = 12.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         HomeHero(quote = quote)
         Spacer(modifier = Modifier.height(20.dp))
