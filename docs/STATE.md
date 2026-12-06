@@ -3,7 +3,7 @@
 ## Status Saat Ini
 - **Fase Aktif:** Revisi Jadwal — auto-detect lokasi GPS (v11.2.16) — user 2026-12-06 17:50 WIB
 - **Versi:** 11.2.16 (versionCode 26) — bump dari 11.2.15/25 untuk revisi Jadwal
-- **Status CI Terakhir:** (diisi setelah push v11.2.16; v11.2.15 Bagian 2 selesai, lihat bawah)
+- **Status CI Terakhir:** Run 47640944015 HIJAU (2026-12-06, commit 6fbfef20 "Release v11.2.16"). Release v11.2.16 terbit: APK arm64-v8a 12.97 MB + armeabi-v7a 12.97 MB. Bagian 3 BELUM dimulai.
 - **Aturan user 2026-12-06:** Setelah Bagian 1 lolos verify di lokal, JANGAN lanjut ke halaman lain. APK Bagian 1 dikirim ke chat dulu untuk dicek visual 1:1 sebelum Bagian 2 dimulai.
 
 ## Revisi TopBar — HAPUS Sepenuhnya (2026-12-06, feedback screenshot APK v11.2.9)
