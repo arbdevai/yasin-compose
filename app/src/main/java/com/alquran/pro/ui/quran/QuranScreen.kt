@@ -25,20 +25,28 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -82,6 +90,12 @@ fun QuranScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val detail by viewModel.detail.collectAsStateWithLifecycle()
     val tafsir by viewModel.tafsir.collectAsStateWithLifecycle()
+
+    // Pindah halaman (tab lain / Home): hentikan audio. Detail <->
+    // daftar tetap dalam satu komposisi yang sama, jadi tidak kena.
+    DisposableEffect(Unit) {
+        onDispose { viewModel.stopAudio() }
+    }
 
     if (detail != null) {
         SurahDetailContent(
@@ -127,6 +141,7 @@ private fun SurahListContent(
 
     val filtered = viewModel.filteredSurahs()
     val showingSearch = uiState.searchResults != null
+    val selectedQori by viewModel.selectedQori.collectAsStateWithLifecycle()
 
     Column(
         modifier = modifier
@@ -136,7 +151,12 @@ private fun SurahListContent(
             .padding(top = 2.dp, bottom = 12.dp)
     ) {
         QuranHero()
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(12.dp))
+        QoriPickerRow(
+            selectedQori = selectedQori,
+            onSelect = { viewModel.setQori(it) }
+        )
+        Spacer(modifier = Modifier.height(12.dp))
         SearchPanel(
             query = uiState.query,
             searching = uiState.searching,
@@ -146,6 +166,10 @@ private fun SurahListContent(
             onSearchAyat = { viewModel.searchAyat() }
         )
         Spacer(modifier = Modifier.height(18.dp))
+        if (uiState.isOffline && uiState.surahs.isNotEmpty()) {
+            OfflineBadge()
+            Spacer(modifier = Modifier.height(10.dp))
+        }
         if (showingSearch) {
             SearchResultsHead(
                 query = uiState.searchQuery,
@@ -270,6 +294,127 @@ private fun QuranHero() {
                 modifier = Modifier.padding(top = 7.dp)
             )
         }
+    }
+}
+
+// Pemilih qori v11.2.17 — 1:1 isi web (#qoriSelect): 5 qori, nama
+// lengkap. Jelas di halaman Al-Qur'an (daftar + detail), BUKAN
+// disembunyikan di Pengaturan. Satu pref "qori" (yasin_prayer)
+// dipakai ulang Pengaturan Bagian 4. Ganti qori saat audio bunyi
+// -> audio lama berhenti (ViewModel.setQori).
+@Composable
+private fun QoriPickerRow(
+    selectedQori: String,
+    onSelect: (String) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(YasinColors.DarkCard)
+                .border(0.5.dp, YasinColors.DarkGlassBorder, RoundedCornerShape(18.dp))
+                .clickable { expanded = true }
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "QORI",
+                    fontFamily = YasinSansFamily,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.sp,
+                    color = YasinColors.DarkMuted
+                )
+                Text(
+                    text = qoriName(selectedQori),
+                    fontFamily = YasinSansFamily,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = YasinColors.DarkText,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
+            Text(
+                text = "Ganti",
+                fontFamily = YasinSansFamily,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = YasinColors.AccentOrange
+            )
+            Icon(
+                imageVector = Icons.Filled.KeyboardArrowDown,
+                contentDescription = null,
+                tint = YasinColors.DarkMuted,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            containerColor = YasinColors.DarkCard
+        ) {
+            QORI_LIST.forEach { qori ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = qori.name,
+                            fontFamily = YasinSansFamily,
+                            fontSize = 15.sp,
+                            fontWeight = if (qori.code == selectedQori) {
+                                FontWeight.Bold
+                            } else {
+                                FontWeight.Normal
+                            },
+                            color = YasinColors.DarkText
+                        )
+                    },
+                    trailingIcon = if (qori.code == selectedQori) {
+                        {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = null,
+                                tint = YasinColors.AccentOrange,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                    onClick = {
+                        expanded = false
+                        onSelect(qori.code)
+                    }
+                )
+            }
+        }
+    }
+}
+
+// Penanda kecil saat data yang tampil berasal dari cache (offline).
+@Composable
+private fun OfflineBadge() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 3.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Icons.Filled.CloudOff,
+            contentDescription = null,
+            tint = YasinColors.DarkMuted,
+            modifier = Modifier.size(14.dp)
+        )
+        Text(
+            text = "Offline — menampilkan data tersimpan",
+            fontFamily = YasinSansFamily,
+            fontSize = 12.sp,
+            color = YasinColors.DarkMuted,
+            modifier = Modifier.padding(start = 6.dp)
+        )
     }
 }
 
@@ -519,6 +664,8 @@ private fun SurahDetailContent(
     val listState = rememberLazyListState()
     val playingIndex by viewModel.playingIndex.collectAsStateWithLifecycle()
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
+    val selectedQori by viewModel.selectedQori.collectAsStateWithLifecycle()
+    val audioError by viewModel.audioError.collectAsStateWithLifecycle()
 
     // Dari hasil "Cari Ayat": scroll ke ayat tujuan + highlight.
     LaunchedEffect(detailState.targetAyah, detail.ayat.size) {
@@ -544,6 +691,28 @@ private fun SurahDetailContent(
         item {
             DetailSurahHero(detail = detail)
         }
+        item {
+            QoriPickerRow(
+                selectedQori = selectedQori,
+                onSelect = { viewModel.setQori(it) }
+            )
+        }
+        if (detailState.offline && detail.ayat.isNotEmpty()) {
+            item { OfflineBadge() }
+        }
+        if (audioError != null) {
+            item {
+                Text(
+                    text = audioError!!,
+                    fontFamily = YasinSansFamily,
+                    fontSize = 13.sp,
+                    color = YasinColors.Red,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 3.dp)
+                )
+            }
+        }
         if (detailState.loading) {
             item {
                 Box(
@@ -551,6 +720,31 @@ private fun SurahDetailContent(
                     contentAlignment = Alignment.Center
                 ) {
                     CircularProgressIndicator(color = YasinColors.AccentOrange)
+                }
+            }
+        } else if (detailState.error.isNotBlank() && detail.ayat.isEmpty()) {
+            // Gagal + tanpa cache: tetap di detail, jangan buang ke daftar.
+            item {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = detailState.error,
+                        fontFamily = YasinSansFamily,
+                        fontSize = 14.sp,
+                        color = YasinColors.DarkMuted,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = "Coba lagi",
+                        fontFamily = YasinSansFamily,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = YasinColors.AccentOrange,
+                        modifier = Modifier.clickable { viewModel.retryDetail() }
+                    )
                 }
             }
         } else {

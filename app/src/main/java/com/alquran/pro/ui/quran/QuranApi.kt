@@ -195,8 +195,13 @@ object QuranApi {
         }
     }
 
-    /** POST MyQuran v3 deep search ayat. List kosong kalau gagal. */
-    suspend fun searchAyat(keyword: String): List<SearchHitJson> {
+    /**
+     * POST MyQuran v3 deep search ayat. Null kalau gagal network
+     * (offline / HTTP error / JSON rusak) — bedakan dari list kosong
+     * yang berarti "tidak ada ayat yang cocok". Pemanggil menampilkan
+     * pesan koneksi untuk null, bukan "tidak ada hasil".
+     */
+    suspend fun searchAyat(keyword: String): List<SearchHitJson>? {
         return withContext(Dispatchers.IO) {
             try {
                 val requestBody = json.encodeToString(
@@ -208,12 +213,12 @@ object QuranApi {
                     .header("Accept", "application/json")
                     .build()
                 client.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) return@withContext emptyList()
-                    val body = response.body?.string() ?: return@withContext emptyList()
+                    if (!response.isSuccessful) return@withContext null
+                    val body = response.body?.string() ?: return@withContext null
                     json.decodeFromString<SearchResponse>(body).data
                 }
             } catch (_: Exception) {
-                emptyList()
+                null
             }
         }
     }

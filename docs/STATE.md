@@ -1,8 +1,8 @@
 # Project State & Session Memory — Al-Qur'an Pro (Migrasi Yasin)
 
 ## Status Saat Ini
-- **Fase Aktif:** Revisi Jadwal — auto-detect lokasi GPS (v11.2.16) — user 2026-12-06 17:50 WIB
-- **Versi:** 11.2.16 (versionCode 26) — bump dari 11.2.15/25 untuk revisi Jadwal
+- **Fase Aktif:** Revisi fondasi Al-Qur'an (v11.2.17) — user 2026-12-06 19:32 WIB
+- **Versi:** 11.2.17 (versionCode 27) — bump dari 11.2.16/26 untuk revisi fondasi Qur'an
 - **Status CI Terakhir:** Run 47640944015 HIJAU (2026-12-06, commit 6fbfef20 "Release v11.2.16"). Release v11.2.16 terbit: APK arm64-v8a 12.97 MB + armeabi-v7a 12.97 MB. Bagian 3 BELUM dimulai.
 - **Aturan user 2026-12-06:** Setelah Bagian 1 lolos verify di lokal, JANGAN lanjut ke halaman lain. APK Bagian 1 dikirim ke chat dulu untuk dicek visual 1:1 sebelum Bagian 2 dimulai.
 
@@ -279,3 +279,61 @@ Semua hero halaman berikutnya HARUS sama dengan Home v11.2.13: Scaffold status b
 - Hero Jadwal tidak berubah (Scaffold inset + 2dp, tanpa TopBar).
   Home dan halaman Qur'an tidak disentuh.
 - v11.2.16 (versionCode 26) — revisi Jadwal selesai. Bagian 3 BELUM dimulai.
+
+## Revisi Fondasi Al-Qur'an (2026-12-06, v11.2.17)
+- Perintah user 2026-12-06 19:32 WIB: perbaiki logika Qur'an pelan-pelan,
+  jangan asal jadi — cacat di awal menyusahkan nanti. Hanya fondasi
+  Qur'an; Tahlil/Hadroh/Tasbih/Kalender/Pengaturan TIDAK disentuh.
+- File baru: ui/quran/Qori.kt (daftar 5 qori web + DEFAULT_QORI "05"),
+  ui/quran/QuranCache.kt (cache file JSON). Diubah: QuranApi.kt
+  (searchAyat -> nullable), QuranViewModel.kt (ditulis ulang sebagian
+  besar), QuranScreen.kt (picker + badge offline + error detail).
+  Home dan Jadwal tidak disentuh. Desain tidak berubah: warna, hero,
+  surah row, jarak atas hero (status bar + 2dp, tanpa TopBar) tetap.
+- 1. PILIH QORI — baris kartu "QORI / <nama> / Ganti" + dropdown 5 qori
+  (isi 1:1 web #qoriSelect) di ATAS daftar surah (bawah hero) DAN di
+  bawah hero detail surah. Pref SAMA yang lama: "yasin_prayer" key
+  "qori", default "05". Jangan buat pref kedua — Pengaturan Bagian 4
+  memakai daftar QORI_LIST + pref ini. Ganti qori -> stopAudio().
+- 2. HYBRID OFFLINE (TEKS SAJA) — pilihan cache: FILE JSON di
+  filesDir/quran_cache (BUKAN Room). Alasan: tanpa dependensi baru
+  (Room butuh artefak + KSP = risiko CI + migrasi skema); data sudah
+  JSON utuh dari API jadi simpan apa adanya; filesDir bertahan lewat
+  update APK (bukan cacheDir yang bisa dibersihkan sistem); tulis
+  atomik .tmp -> rename supaya crash tidak meninggalkan JSON rusak.
+  Isi: surah_list.json (114 surah), surah_{nomor}.json (detail + ayat),
+  tafsir_{surah}_{ayah}.txt (teks displayText; file ada + kosong =
+  tafsir kosong yang sudah di-cache). Cache permanen tanpa TTL —
+  teks Qur'an praktis tidak berubah. Alur cache-first: tampilkan
+  cache langsung -> fetch background -> timpa cache + refresh UI.
+  Offline: tampilkan cache + badge kecil "Offline — menampilkan
+  data tersimpan" (ikon CloudOff). Belum pernah dimuat + offline:
+  state gagal + tombol "Coba lagi". Tafsir di-cache per ayat dengan
+  cara sama (buka dialog yang sama tidak fetch ulang). AUDIO TIDAK
+  di-cache — tetap streaming.
+- 3. AUDIO STREAMING — tetap MediaPlayer prepareAsync + URL per ayat
+  sesuai qori (jangan download file audio). Perbaikan: playGeneration
+  — tiap stop/ganti qori/tutup menaikkan generasi; callback prepare
+  generasi lama diabaikan + player di-release (tutup race dua audio
+  bersamaan / ikon nyangkut). stop + release saat: ganti qori, tutup
+  detail, pindah ayat, pindah halaman (DisposableEffect onDispose di
+  QuranScreen — keluar tab Qur'an), ViewModel cleared. Error network
+  saat streaming tampilkan pesan merah di detail ("Gagal memutar
+  audio. Periksa koneksi internet."), bukan diam; URL kosong ->
+  "Audio tidak tersedia untuk qori ini." Per ayat SAJA, tanpa
+  auto-next — perilaku web playVerse mode single (index.html:781-786,
+  onended -> stop); tombol web "Putar Semua" (playAllVerses) belum
+  di-port, sengaja, bukan kelupaan.
+- 4. LOGIKA CACAT — listLoaded (mengunci retry setelah gagal) DIHAPUS,
+  diganti guard listJob (satu fetch aktif dalam satu waktu, retry
+  selalu bisa). openSurah gagal + tanpa cache: TETAP di detail dengan
+  pesan + tombol "Coba lagi" (dulu: dibuang ke daftar tanpa pesan).
+  detailGeneration/tafsirGeneration: fetch yang kembali setelah user
+  pindah surah / tutup detail / tutup dialog diabaikan (dicek juga
+  setelah baca cache, bukan hanya setelah fetch). searchAyat null =
+  gagal network -> pesan koneksi, bedakan dari hasil kosong; nama
+  Latin hasil cari tetap dari daftar surah (kini dari cache offline).
+  Bookmark tetap prefs "yasin_bookmarks" key "surah:ayah", format
+  tidak diubah, tanpa migrasi.
+- v11.2.17 (versionCode 27) — revisi fondasi Qur'an selesai. Bagian 3
+  BELUM dimulai.
