@@ -1,9 +1,9 @@
 # Project State & Session Memory — Al-Qur'an Pro (Migrasi Yasin)
 
 ## Status Saat Ini
-- **Fase Aktif:** Bagian 1 — Home Screen, revisi TopBar (user: "ok gas kerjakan" 2026-12-06 14:25 WIB)
-- **Versi:** 11.2.10 (versionCode 20) — bump dari 11.2.9/19 untuk APK revisi TopBar
-- **Status CI Terakhir:** Release v11.2.9 HIJAU (run 47621658841). Revisi v11.2.10 belum push.
+- **Fase Aktif:** Bagian 1 — Home Screen, revisi jarak atas hero (v11.2.11) — user setuju 2026-12-06 14:33 WIB ("nah betull")
+- **Versi:** 11.2.11 (versionCode 21) — bump dari 11.2.10/20 untuk fix jarak atas hero
+- **Status CI Terakhir:** Run 47622931403 HIJAU (2026-12-06, commit e2645bb "Release v11.2.10"). Release v11.2.10 terbit: APK arm64-v8a 12.84 MB + armeabi-v7a 12.84 MB. Visual check user masih tertunda; Bagian 2 BELUM dimulai.
 - **Aturan user 2026-12-06:** Setelah Bagian 1 lolos verify di lokal, JANGAN lanjut ke halaman lain. APK Bagian 1 dikirim ke chat dulu untuk dicek visual 1:1 sebelum Bagian 2 dimulai.
 
 ## Revisi TopBar — HAPUS Sepenuhnya (2026-12-06, feedback screenshot APK v11.2.9)
@@ -12,6 +12,11 @@
 - Implementasi: `topBar = { YasinTopBar() }` + import dihapus dari MainActivity.kt; fungsi `YasinTopBar()` dihapus dari HomeScreen.kt (tanpa dead code).
 - Hero TIDAK boleh mepet ke atas: HomeContent sekarang pakai `statusBarsPadding()` + padding atas 16dp (total ~16dp dari bawah status bar ke hero), sejalan dengan page padding 16px + margin hero 4px di web.
 - Yang lain tidak berubah: warna, hero, grid 9 tile, tab bar bawah, teks, font.
+
+## Revisi jarak atas hero — 16dp -> 8dp (2026-12-06, feedback screenshot APK v11.2.10)
+- User: hero terlalu ke bawah (jurang hitam di atas hero kegedean) dan saat di-scroll hero kepotong di atas, kicker hilang. Penyebab: `statusBarsPadding()` + 16dp numpuk, total ~45dp.
+- Fix disetujui user ("nah betull"): hapus 16dp tambahan, sisakan `statusBarsPadding()` + 8dp di HomeContent (total ~30dp dari atas layar ke hero). Scaffold innerPadding atas tetap 0 (TopBar sudah dihapus). Tidak ada padding atas ganda lain.
+- Yang lain tidak berubah.
 
 ## Fitur yang Selesai Tuntas (Bagian 1)
 - [x] Scaffold proyek Compose (com.alquran.pro) via init_compose_project.py

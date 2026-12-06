@@ -125,10 +125,11 @@ fun HomeContent(
     onQuickActionClick: (QuickAction) -> Unit = {}
 ) {
     // Tanpa TopBar, Scaffold innerPadding atas = 0. Supaya hero hijau
-    // TIDAK mepet ke status bar (permintaan user 2026-12-06): beri
-    // statusBarsPadding + 16dp jarak atas — total ~16dp dari bawah
-    // status bar ke hero, sejalan dengan page padding 16px + margin
-    // hero 4px di web.
+    // tidak mepet ke status bar tapi juga tidak terlalu ke bawah
+    // (permintaan user 2026-12-06, revisi v11.2.11): statusBarsPadding
+    // + 8dp saja — total ~30dp dari atas layar ke hero. Versi
+    // sebelumnya (+16dp, total ~45dp) bikin jurang hitam di atas hero
+    // dan hero kepotong saat di-scroll.
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -136,7 +137,7 @@ fun HomeContent(
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
-            .padding(top = 16.dp, bottom = 12.dp)
+            .padding(top = 8.dp, bottom = 12.dp)
     ) {
         HomeHero(quote = quote)
         Spacer(modifier = Modifier.height(20.dp))
