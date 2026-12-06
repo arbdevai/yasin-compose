@@ -46,6 +46,14 @@
   itu mode single (playVerse web).
 - v11.2.18 (versionCode 28) — mini player selesai. Bagian 3
   BELUM dimulai.
+- **Status CI:** Run 47653863469 HIJAU (2026-12-06, commit 1c07e8b
+  "Release v11.2.18", percobaan pertama, tanpa perbaikan susulan).
+  Release v11.2.18 terbit:
+  https://github.com/arbdevai/yasin-compose/releases/tag/v11.2.18 —
+  APK arm64-v8a 13.628.137 byte (~13,00 MB) + armeabi-v7a
+  13.627.228 byte (~13,00 MB). Verify lokal 0 hard error sebelum
+  push (satu temuan validator: KDoc terduplikasi di QuranScreen.kt
+  saat edit — dirapikan, verify hijau lagi sebelum push).
 
 ## Status Saat Ini
 - **Fase Aktif:** Mini player 1:1 web (v11.2.18) — 2026-12-06
