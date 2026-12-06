@@ -1,0 +1,786 @@
+package com.alquran.pro.ui.quran
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.alquran.pro.ui.theme.YasinArabFamily
+import com.alquran.pro.ui.theme.YasinColors
+import com.alquran.pro.ui.theme.YasinSansFamily
+
+/**
+ * Bagian 2 — halaman Al-Qur'an 1:1 dari index.html #quranPage +
+ * #detailPage + #searchPage.
+ *
+ * - Jarak atas hero SAMA dengan Home v11.2.13: Scaffold innerPadding
+ *   (status bar) + 2dp, tanpa statusBarsPadding, tanpa padding atas
+ *   tambahan (aturan user 2026-12-06 14:57 WIB).
+ * - .quran-hero: radius 26, padding 20, gradient #075E54 -> #087F67
+ *   58% -> #10A37F, watermark "۞" 7rem, judul 1.6rem/800, sub 0.82rem.
+ * - .surah-row: padding 13, gap 13, radius 18, border 0.5px, nomor
+ *   36x36 radius 12, nama 0.98rem/800, meta 0.73rem, Arab 1.75rem.
+ * - .verse-card: padding 17, radius 20, Arab 2.2rem rata kanan,
+ *   latin 0.86rem oranye, indo 0.88rem.
+ * - Tidak ada TopBar/navbar (dihapus di v11.2.10) dan tidak ada tombol
+ *   back di layar — back sistem menutup detail / hasil cari dulu,
+ *   lalu kembali ke Home (di MainActivity).
+ */
+@Composable
+fun QuranScreen(
+    viewModel: QuranViewModel,
+    modifier: Modifier = Modifier
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val detail by viewModel.detail.collectAsStateWithLifecycle()
+    val tafsir by viewModel.tafsir.collectAsStateWithLifecycle()
+
+    if (detail != null) {
+        SurahDetailContent(
+            viewModel = viewModel,
+            detailState = detail!!,
+            modifier = modifier
+        )
+    } else {
+        SurahListContent(
+            viewModel = viewModel,
+            uiState = uiState,
+            modifier = modifier
+        )
+    }
+
+    if (tafsir != null) {
+        TafsirDialog(
+            state = tafsir!!,
+            onDismiss = { viewModel.dismissTafsir() }
+        )
+    }
+}
+
+// #quranPage: hero + panel cari + "Daftar Surah" + 114 baris surah.
+// Kalau ada hasil "Cari Ayat", daftar surah diganti hasil pencarian.
+@Composable
+private fun SurahListContent(
+    viewModel: QuranViewModel,
+    uiState: QuranUiState,
+    modifier: Modifier = Modifier
+) {
+    val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusSearch by viewModel.focusSearch.collectAsStateWithLifecycle()
+
+    LaunchedEffect(focusSearch) {
+        if (focusSearch) {
+            focusRequester.requestFocus()
+            keyboardController?.show()
+            viewModel.clearSearchFocus()
+        }
+    }
+
+    val filtered = viewModel.filteredSurahs()
+    val showingSearch = uiState.searchResults != null
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(YasinColors.DarkBackground)
+            .padding(horizontal = 16.dp)
+            .padding(top = 2.dp, bottom = 12.dp)
+    ) {
+        QuranHero()
+        Spacer(modifier = Modifier.height(16.dp))
+        SearchPanel(
+            query = uiState.query,
+            searching = uiState.searching,
+            error = uiState.searchError,
+            focusRequester = focusRequester,
+            onQueryChange = { viewModel.onQueryChange(it) },
+            onSearchAyat = { viewModel.searchAyat() }
+        )
+        Spacer(modifier = Modifier.height(18.dp))
+        if (showingSearch) {
+            SearchResultsHead(
+                query = uiState.searchQuery,
+                count = uiState.searchResults!!.size,
+                onClose = { viewModel.clearSearchResults() }
+            )
+        } else {
+            SectionHead(
+                title = "DAFTAR SURAH",
+                count = "${filtered.size} surah"
+            )
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        if (uiState.loading) {
+            Box(
+                modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(color = YasinColors.AccentOrange)
+            }
+        } else if (uiState.loadFailed && uiState.surahs.isEmpty()) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "Gagal memuat daftar surah. Periksa koneksi internet.",
+                    fontFamily = YasinSansFamily,
+                    fontSize = 14.sp,
+                    color = YasinColors.DarkMuted,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "Coba lagi",
+                    fontFamily = YasinSansFamily,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = YasinColors.AccentOrange,
+                    modifier = Modifier.clickable { viewModel.retryLoad() }
+                )
+            }
+        } else if (showingSearch) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (uiState.searchResults!!.isEmpty()) {
+                    item {
+                        Text(
+                            text = "Tidak ada ayat yang cocok.",
+                            fontFamily = YasinSansFamily,
+                            fontSize = 14.sp,
+                            color = YasinColors.DarkMuted,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 24.dp),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                } else {
+                    itemsIndexed(uiState.searchResults!!) { _, hit ->
+                        SearchHitCard(
+                            hit = hit,
+                            surahName = viewModel.surahLatinName(hit.surah_number),
+                            onClick = { viewModel.openSurah(hit.surah_number, hit.ayah_number) }
+                        )
+                    }
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                itemsIndexed(filtered, key = { _, s -> s.nomor }) { _, surah ->
+                    SurahRow(
+                        surah = surah,
+                        onClick = { viewModel.openSurah(surah.nomor) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+// .quran-hero
+@Composable
+private fun QuranHero() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(12.dp, RoundedCornerShape(26.dp))
+            .clip(RoundedCornerShape(26.dp))
+            .background(YasinColors.FeatureGradient)
+            .padding(20.dp)
+    ) {
+        Text(
+            text = "۞",
+            fontFamily = YasinArabFamily,
+            fontSize = 112.sp,
+            color = YasinColors.HeroWatermark,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .offset(x = 14.dp, y = 28.dp)
+        )
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = "Al-Qur'an",
+                fontFamily = YasinSansFamily,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-1).sp,
+                color = Color.White
+            )
+            Text(
+                text = "Baca, dengarkan, dan lanjutkan hafalan dari 114 surah.",
+                fontFamily = YasinSansFamily,
+                fontSize = 13.sp,
+                lineHeight = 20.sp,
+                color = Color(0xC7FFFFFF),
+                modifier = Modifier.padding(top = 7.dp)
+            )
+        }
+    }
+}
+
+// .quran-search-panel: radius 17, padding 7, gap 7; tombol "Cari Ayat"
+// oranye solid radius 12.
+@Composable
+private fun SearchPanel(
+    query: String,
+    searching: Boolean,
+    error: String,
+    focusRequester: FocusRequester,
+    onQueryChange: (String) -> Unit,
+    onSearchAyat: () -> Unit
+) {
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(17.dp))
+                .background(YasinColors.DarkCard)
+                .border(0.5.dp, YasinColors.DarkGlassBorder, RoundedCornerShape(17.dp))
+                .padding(7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextField(
+                value = query,
+                onValueChange = onQueryChange,
+                placeholder = {
+                    Text(
+                        text = "Cari nama atau nomor surah",
+                        fontFamily = YasinSansFamily,
+                        fontSize = 16.sp,
+                        color = YasinColors.DarkMuted
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Filled.Search,
+                        contentDescription = null,
+                        tint = YasinColors.DarkMuted,
+                        modifier = Modifier.size(20.dp)
+                    )
+                },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { onSearchAyat() }),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                    focusedTextColor = YasinColors.DarkText,
+                    unfocusedTextColor = YasinColors.DarkText,
+                    cursorColor = YasinColors.AccentOrange
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .focusRequester(focusRequester)
+            )
+            Text(
+                text = if (searching) "Mencari..." else "Cari Ayat",
+                fontFamily = YasinSansFamily,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(YasinColors.AccentOrange)
+                    .clickable(enabled = !searching) { onSearchAyat() }
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
+            )
+        }
+        if (error.isNotBlank()) {
+            Text(
+                text = error,
+                fontFamily = YasinSansFamily,
+                fontSize = 13.sp,
+                color = YasinColors.Red,
+                modifier = Modifier.padding(start = 4.dp, top = 8.dp)
+            )
+        }
+    }
+}
+
+// .quran-section-head: strong 0.82rem uppercase + span 0.76rem muted.
+@Composable
+private fun SectionHead(title: String, count: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 3.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            fontFamily = YasinSansFamily,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 1.sp,
+            color = YasinColors.DarkText
+        )
+        Text(
+            text = count,
+            fontFamily = YasinSansFamily,
+            fontSize = 12.sp,
+            color = YasinColors.DarkMuted
+        )
+    }
+}
+
+@Composable
+private fun SearchResultsHead(query: String, count: Int, onClose: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 3.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "Hasil pencarian ayat untuk: \"$query\" ($count)",
+            fontFamily = YasinSansFamily,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            color = YasinColors.DarkMuted,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = "Tutup",
+            fontFamily = YasinSansFamily,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            color = YasinColors.AccentOrange,
+            modifier = Modifier.clickable { onClose() }
+        )
+    }
+}
+
+// .surah-row
+@Composable
+private fun SurahRow(surah: SurahJson, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(YasinColors.DarkCard)
+            .border(0.5.dp, YasinColors.DarkGlassBorder, RoundedCornerShape(18.dp))
+            .clickable { onClick() }
+            .padding(13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(YasinColors.SurahNumberBackground),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = surah.nomor.toString().padStart(2, '0'),
+                fontFamily = YasinSansFamily,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = YasinColors.AccentOrange
+            )
+        }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 13.dp)
+        ) {
+            Text(
+                text = surah.namaLatin,
+                fontFamily = YasinSansFamily,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = YasinColors.DarkText
+            )
+            Text(
+                text = "${surah.arti} · ${surah.jumlahAyat} ayat",
+                fontFamily = YasinSansFamily,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                color = YasinColors.DarkMuted,
+                modifier = Modifier.padding(top = 3.dp)
+            )
+        }
+        Text(
+            text = surah.nama,
+            fontFamily = YasinArabFamily,
+            fontSize = 28.sp,
+            color = YasinColors.AccentOrange
+        )
+    }
+}
+
+// .search-hit-card
+@Composable
+private fun SearchHitCard(hit: SearchHitJson, surahName: String, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(YasinColors.DarkCard)
+            .border(0.5.dp, YasinColors.DarkGlassBorder, RoundedCornerShape(16.dp))
+            .clickable { onClick() }
+            .padding(16.dp)
+    ) {
+        Text(
+            text = "$surahName : Ayat ${hit.ayah_number}",
+            fontFamily = YasinSansFamily,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = YasinColors.AccentOrange
+        )
+        Text(
+            text = hit.arab,
+            fontFamily = YasinArabFamily,
+            fontSize = 24.sp,
+            lineHeight = 44.sp,
+            textAlign = TextAlign.End,
+            color = YasinColors.DarkText,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp)
+        )
+        Text(
+            text = hit.translation,
+            fontFamily = YasinSansFamily,
+            fontSize = 14.sp,
+            lineHeight = 21.sp,
+            color = YasinColors.DarkMuted,
+            modifier = Modifier.padding(top = 8.dp)
+        )
+    }
+}
+
+// #detailPage: hero surah + kartu-kartu ayat.
+@Composable
+private fun SurahDetailContent(
+    viewModel: QuranViewModel,
+    detailState: SurahDetailState,
+    modifier: Modifier = Modifier
+) {
+    val detail = detailState.detail
+    val listState = rememberLazyListState()
+    val playingIndex by viewModel.playingIndex.collectAsStateWithLifecycle()
+    val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
+
+    // Dari hasil "Cari Ayat": scroll ke ayat tujuan + highlight.
+    LaunchedEffect(detailState.targetAyah, detail.ayat.size) {
+        val target = detailState.targetAyah
+        if (target != null && detail.ayat.isNotEmpty()) {
+            val index = detail.ayat.indexOfFirst { it.nomorAyat == target }
+            if (index >= 0) {
+                listState.scrollToItem(index + 1)
+                viewModel.clearTargetAyah()
+            }
+        }
+    }
+
+    LazyColumn(
+        state = listState,
+        modifier = modifier
+            .fillMaxSize()
+            .background(YasinColors.DarkBackground)
+            .padding(horizontal = 16.dp)
+            .padding(top = 2.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            DetailSurahHero(detail = detail)
+        }
+        if (detailState.loading) {
+            item {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = YasinColors.AccentOrange)
+                }
+            }
+        } else {
+            itemsIndexed(detail.ayat, key = { _, v -> v.nomorAyat }) { index, ayah ->
+                VerseCard(
+                    ayah = ayah,
+                    isPlaying = playingIndex == index,
+                    isBookmarked = bookmarks.contains("${detail.nomor}:${ayah.nomorAyat}"),
+                    onBookmark = { viewModel.toggleBookmark(detail.nomor, ayah.nomorAyat) },
+                    onTafsir = {
+                        viewModel.showTafsir(detail.nomor, ayah.nomorAyat, detail.namaLatin)
+                    },
+                    onPlay = { viewModel.togglePlayAyah(index, ayah) }
+                )
+            }
+        }
+    }
+}
+
+// .detail-surah-hero: radius 24, padding 18, judul 1.45rem/800,
+// meta 0.78rem rgba(255,255,255,0.76).
+@Composable
+private fun DetailSurahHero(detail: SurahDetailJson) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(12.dp, RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(24.dp))
+            .background(YasinColors.FeatureGradient)
+            .padding(18.dp)
+    ) {
+        Text(
+            text = "۞",
+            fontFamily = YasinArabFamily,
+            fontSize = 112.sp,
+            color = YasinColors.HeroWatermark,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .offset(x = 12.dp, y = 36.dp)
+        )
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = "Surah ${detail.namaLatin}",
+                fontFamily = YasinSansFamily,
+                fontSize = 23.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-1).sp,
+                color = Color.White
+            )
+            Text(
+                text = "${detail.arti} · ${detail.jumlahAyat} ayat · ${detail.tempatTurun}",
+                fontFamily = YasinSansFamily,
+                fontSize = 12.sp,
+                color = Color(0xC2FFFFFF),
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+    }
+}
+
+// .verse-card: padding 17, radius 20, border 0.5px, badge nomor,
+// tombol bookmark / Tafsir / play, Arab 2.2rem rata kanan lh 2.05,
+// latin 0.86rem oranye, indo 0.88rem.
+@Composable
+private fun VerseCard(
+    ayah: AyahJson,
+    isPlaying: Boolean,
+    isBookmarked: Boolean,
+    onBookmark: () -> Unit,
+    onTafsir: () -> Unit,
+    onPlay: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(YasinColors.DarkCard)
+            .border(0.5.dp, YasinColors.DarkGlassBorder, RoundedCornerShape(20.dp))
+            .padding(17.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .heightIn(min = 36.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(YasinColors.DarkGrayFill)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = ayah.nomorAyat.toString(),
+                    fontFamily = YasinSansFamily,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = YasinColors.DarkText
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Box(
+                    modifier = Modifier
+                        .height(36.dp)
+                        .width(38.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(YasinColors.DarkGrayFill)
+                        .clickable { onBookmark() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (isBookmarked) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                        contentDescription = "Bookmark",
+                        tint = if (isBookmarked) YasinColors.AccentOrange else YasinColors.DarkText,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .height(36.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(YasinColors.DarkGrayFill)
+                        .clickable { onTafsir() }
+                        .padding(horizontal = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Tafsir",
+                        fontFamily = YasinSansFamily,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = YasinColors.DarkText
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(YasinColors.AccentOrange)
+                        .clickable { onPlay() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (isPlaying) Icons.Filled.Stop else Icons.Filled.PlayArrow,
+                        contentDescription = if (isPlaying) "Berhenti" else "Putar",
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        }
+        Text(
+            text = ayah.teksArab,
+            fontFamily = YasinArabFamily,
+            fontSize = 35.sp,
+            lineHeight = 72.sp,
+            textAlign = TextAlign.End,
+            color = YasinColors.DarkText,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 17.dp)
+        )
+        Text(
+            text = ayah.teksLatin,
+            fontFamily = YasinSansFamily,
+            fontSize = 14.sp,
+            lineHeight = 22.sp,
+            color = YasinColors.AccentOrange,
+            modifier = Modifier.padding(top = 17.dp)
+        )
+        Text(
+            text = ayah.teksIndonesia,
+            fontFamily = YasinSansFamily,
+            fontSize = 14.sp,
+            lineHeight = 23.sp,
+            color = YasinColors.DarkMuted,
+            modifier = Modifier.padding(top = 8.dp)
+        )
+    }
+}
+
+// Sheet tafsir web (#tafsirSheet) -> dialog native: judul "Tafsir
+// Jalalayn", subjudul "Surah X - Ayat N", isi tafsir.
+@Composable
+private fun TafsirDialog(state: TafsirState, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = YasinColors.DarkCard,
+        shape = RoundedCornerShape(24.dp),
+        title = {
+            Text(
+                text = "Tafsir Jalalayn",
+                fontFamily = YasinSansFamily,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                color = YasinColors.DarkText
+            )
+        },
+        text = {
+            Column {
+                Text(
+                    text = "Surah ${state.surahName} - Ayat ${state.ayahNumber}",
+                    fontFamily = YasinSansFamily,
+                    fontSize = 13.sp,
+                    color = YasinColors.DarkMuted
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                if (state.loading) {
+                    CircularProgressIndicator(color = YasinColors.AccentOrange)
+                } else {
+                    Text(
+                        text = state.text,
+                        fontFamily = YasinSansFamily,
+                        fontSize = 17.sp,
+                        lineHeight = 29.sp,
+                        color = YasinColors.DarkText
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = "Tutup",
+                    fontFamily = YasinSansFamily,
+                    fontWeight = FontWeight.Bold,
+                    color = YasinColors.AccentOrange
+                )
+            }
+        }
+    )
+}

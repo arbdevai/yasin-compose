@@ -3,7 +3,7 @@
 ## 1. Identitas Aplikasi
 - **Nama Aplikasi:** Al-Qur'an Pro
 - **Package Name:** com.alquran.pro (sama dengan APK web lama, update seamless tanpa uninstall — update.json repo web)
-- **Version:** 11.2.14 (versionCode 24; Bagian 2a In-App Update — lihat docs/STATE.md)
+- **Version:** 11.2.15 (versionCode 25; Bagian 2 Al-Qur'an + Jadwal Sholat — lihat docs/STATE.md)
 - **Min SDK / Target SDK:** 26 / 36
 - **Arsitektur:** Single-Activity, Jetpack Compose Material3. Data -> ViewModel (StateFlow) -> UI.
 - **Sumber desain:** Sahalarbani/yasin (web WebView) -> Kotlin native 1:1. Token persis di `~/workspace/yasin-migration/DESIGN-TOKENS.md`. JANGAN redesign.
@@ -11,7 +11,7 @@
 ## 2. Lingkup Migrasi (Per Bagian)
 - **Bagian 1 — Home saja (ini):** HomeHero, QuickStrip, section MENU UTAMA, AppGrid 2 kolom 9 tile, Bottom Tab Bar 5 item, TopBar navbar. Default dark mode.
 - **Bagian 2a — In-App Update (selesai, v11.2.14, ROMBAK dari update.json):** deteksi via GitHub Releases API arbdevai/yasin-compose (tag SemVer numerik, aset per ABI), panel Log Pembaruan 1:1 web, izin install di popup awal, download OkHttp streaming ke .part + verifikasi 4 lapis isApkValid(), install via FileProvider. update.json TIDAK dipakai lagi.
-- **Bagian 2 (belum mulai):** Al-Qur'an (daftar surah + detail), Jadwal Sholat.
+- **Bagian 2 (selesai, v11.2.15):** Al-Qur'an (daftar 114 surah Equran.id + detail ayat + tafsir + audio murottal per ayat + bookmark + Cari Ayat/MyQuran deep search), Jadwal Sholat (MyQuran v2, jam + countdown, pilih kota, toggle Azan Otomatis + slider volume tersimpan; penjadwalan azan AlarmManager belum).
 - **Bagian 3 (belum mulai):** Tahlil, Tasbih, Hadroh, Doa Tahlil.
 - **Bagian 4 (belum mulai):** Kalender Hijriah, Kalender Jawa, Pengaturan, Bookmark, update checker.
 
@@ -36,7 +36,7 @@
 ## 5. Kebutuhan Teknis
 - Data Quran/Jadwal/Tahlil: Equran.id + MyQuran API (Bagian 2+), data lokal tahlil.json / hadroh.json (Bagian 3).
 - Storage: DataStore untuk preferensi (aksen, qori, volume azan), Room bila perlu bookmark (Bagian 2+).
-- Update checker: bandingkan BuildConfig.VERSION_CODE dengan update.json; JANGAN ulangi bug web (lastAppVersion tidak pernah ditulis sehingga popup muncul terus di web).
+- Update checker: deteksi via GitHub Releases API arbdevai/yasin-compose (tag SemVer numerik, aset per ABI); update.json TIDAK dipakai lagi. JANGAN ulangi bug web (lastAppVersion tidak pernah ditulis sehingga popup muncul terus di web).
 
 ## 6. Batasan
 - Jangan build Gradle lokal. Build hanya via GitHub Actions CI.

@@ -60,6 +60,17 @@ object YasinColors {
     // Gradien ikon tile 145deg: #A -> #B. Arah diagonal dipakai sebagai perkiraan.
     fun tileGradient(first: Color, second: Color): Brush =
         Brush.linearGradient(listOf(first, second))
+
+    // Hero halaman fitur (.quran-hero / .prayer-hero / .feature-hero /
+    // .detail-surah-hero): linear-gradient(135deg, #075E54, #087F67 58%,
+    // #10A37F). Arah diagonal sebagai perkiraan 135deg, seperti HeroGradient.
+    val FeatureGradient = Brush.linearGradient(
+        listOf(Color(0xFF075E54), Color(0xFF087F67), Color(0xFF10A37F))
+    )
+    // Kotak nomor surah (.surah-number): rgba(10,132,255,0.11).
+    val SurahNumberBackground = Color(0x1C0A84FF)
+    // Ikon lokasi / kalender (.prayer-location-icon): rgba(10,132,255,0.11).
+    val LocationIconBackground = Color(0x1C0A84FF)
 }
 
 private val DarkScheme = darkColorScheme(

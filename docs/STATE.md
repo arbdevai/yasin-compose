@@ -169,3 +169,66 @@ Semua hero halaman berikutnya HARUS sama dengan Home v11.2.13: Scaffold status b
      URL lagi (cara test update.json dummy sudah dihapus bersama rombak).
 - v11.2.14 (versionCode 24) — In-App Update (GitHub Releases) selesai.
   Bagian 2 (Qur'an/Jadwal) BELUM dimulai.
+
+## Bagian 2 — Al-Qur'an + Jadwal Sholat (2026-12-06, v11.2.15)
+- File baru: ui/quran/QuranApi.kt (Equran.id v2 + MyQuran v3, OkHttp +
+  kotlinx.serialization, pola sama seperti UpdateInfo.kt),
+  ui/quran/QuranViewModel.kt, ui/quran/QuranScreen.kt,
+  ui/prayer/PrayerApi.kt (MyQuran v2), ui/prayer/PrayerViewModel.kt,
+  ui/prayer/PrayerScreen.kt. YasinTheme: +FeatureGradient
+  (#075E54 -> #087F67 58% -> #10A37F) + SurahNumberBackground
+  rgba(10,132,255,0.11). MainActivity: navigasi tab/tile/quick action.
+- Al-Qur'an 1:1 web (#quranPage + #detailPage + #searchPage):
+  hero .quran-hero (radius 26, padding 20, judul 1.6rem/800), panel
+  cari + tombol "Cari Ayat" oranye solid, head "DAFTAR SURAH" +
+  jumlah, .surah-row (padding 13, gap 13, radius 18, nomor 36x36
+  radius 12, nama 0.98rem/800, meta arti · jumlah ayat, Arab 1.75rem
+  oranye), detail hero .detail-surah-hero (radius 24, padding 18,
+  "Surah X", meta arti · jumlah ayat · tempatTurun), .verse-card
+  (padding 17, radius 20, badge nomor, tombol bookmark / Tafsir /
+  play, Arab 2.2rem rata kanan, latin 0.86rem oranye, indo 0.88rem).
+- Detail: GET equran.id/api/v2/surat/{nomor}. Tafsir via MyQuran v3
+  /quran/{surah}/{ayah} -> dialog "Tafsir Jalalayn"; respons live
+  TIDAK selalu berisi jalalayn — dipakai jalalayn dulu, fallback
+  kemenag.short/long. Audio murottal per ayat via MediaPlayer,
+  URL audio.[qori] Equran (key "01".."06", qori default "05" Misyari
+  Rasyid Al-Afasi, tersimpan di prefs "yasin_prayer"). Bookmark per
+  ayat tersimpan di prefs "yasin_bookmarks" ("surah:ayah"), dipakai
+  halaman Hafalan (Bagian 4). "Cari Ayat": POST MyQuran v3
+  /quran/search (min. 3 karakter, seperti web), tap hasil -> buka
+  detail + scroll ke ayat tujuan. Respons live TIDAK membawa
+  surah.name_latin — nama Latin diambil dari daftar surah.
+- Jadwal Sholat 1:1 web (#jadwalPage): .prayer-hero (radius 26,
+  min-height 202, padding 20, kicker JADWAL SHOLAT, .time-hero
+  3.55rem/800, tanggal id-ID, countdown-box pill), kartu lokasi +
+  tombol Kalender, .prayer-schedule-card (8 baris Imsak..Isya,
+  baris berikutnya di-highlight gray-fill + border kiri oranye 4dp),
+  jam + countdown update tiap detik (Asia/Jakarta). API:
+  api.myquran.com/v2/sholat/jadwal/{kotaId}/{yyyy/MM/dd}.
+  Kota default web '1632' dipakai; nama lokasi diambil dari
+  respons API (data.lokasi) — memperbaiki web yang label defaultnya
+  "Jakarta" padahal id 1632 = KOTA KEDIRI. Pilih kota lewat dialog
+  cari + daftar dari /kota/semua, tersimpan di prefs "yasin_prayer".
+- Azan: toggle "Azan Otomatis" (switch hijau) + slider Volume Azan
+  20-100% langkah 5 (default 20%) dari panel Pengaturan web —
+  nilainya TERSIMPAN, tapi penjadwalan azan sungguhan (AlarmManager
+  + izin exact alarm, dulu via AndroidBridge) BELUM dibangun;
+  direncanakan Bagian 4 (Pengaturan). Tombol "Test Volume Azan"
+  web tidak dibawa (butuh file mp3 azan + native audio azan).
+- Yang BELUM di Bagian 2 (catat untuk Bagian 3/4): "Simpan Offline"
+  surah (unduh JSON ke storage native, seperti NativeManager web),
+  halaman Hafalan/Bookmark, tombol Kalender (ke halaman Kalender,
+  Bagian 4), tab Tahlil/Tasbih (Bagian 3 — mengetuknya masih
+  menampilkan Home seperti Bagian 1), qori picker (nanti di
+  Pengaturan Bagian 4; default "05"), font Inter+Amiri (masih
+  fallback), blur glass (masih warna glass tanpa blur).
+- Jarak atas hero: SEMUA hero Bagian 2 pakai aturan Home v11.2.13
+  (Scaffold innerPadding + 2dp, tanpa statusBarsPadding) — QuranHero,
+  DetailSurahHero, PrayerHero semuanya padding top 2dp. TIDAK ada
+  TopBar/navbar di halaman manapun.
+- Navigasi: tile Al-Qur'an / Jadwal, tab Qur'an / Jadwal, quick
+  action "Cari Surah" (membuka Qur'an + fokus ke kolom cari)
+  semuanya jalan. Back sistem: panel update -> detail surah ->
+  hasil "Cari Ayat" -> Home.
+- v11.2.15 (versionCode 25) — Bagian 2 selesai. Bagian 3
+  (Tahlil/Tasbih/Hadroh/Doa Tahlil) BELUM dimulai.

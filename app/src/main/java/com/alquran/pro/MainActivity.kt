@@ -27,6 +27,10 @@ import com.alquran.pro.ui.home.HomeContent
 import com.alquran.pro.ui.home.HomeTab
 import com.alquran.pro.ui.home.HomeViewModel
 import com.alquran.pro.ui.home.YasinTabBar
+import com.alquran.pro.ui.prayer.PrayerScreen
+import com.alquran.pro.ui.prayer.PrayerViewModel
+import com.alquran.pro.ui.quran.QuranScreen
+import com.alquran.pro.ui.quran.QuranViewModel
 import com.alquran.pro.ui.theme.YasinColors
 import com.alquran.pro.ui.theme.YasinTheme
 import com.alquran.pro.ui.update.UpdateDialog
@@ -34,12 +38,12 @@ import com.alquran.pro.ui.update.UpdatePermissionDialog
 import com.alquran.pro.ui.update.UpdateViewModel
 
 /**
- * Bagian 1 — Home saja + Bagian 2a In-App Update.
+ * Bagian 1 — Home + Bagian 2a In-App Update + Bagian 2 (Qur'an/Jadwal).
  * Single-Activity, Scaffold + contentWindowInsets + padding(innerPadding)
  * sesuai skill. Tidak ada tombol back di layar: tombol back sistem
  * kembali ke tab Home dulu (BackHandler), sesuai referensi ui_ux_system.md.
- * Tab selain Home baru tampil; navigasi ke halaman lain dikerjakan di
- * Bagian 2 (Qur'an/Jadwal).
+ * Tab Tahlil/Tasbih belum dibangun (Bagian 3) — mengetuknya masih
+ * menampilkan Home seperti di Bagian 1.
  *
  * TopAppBar DIHAPUS seluruhnya atas permintaan user 2026-12-06 (feedback
  * screenshot APK v11.2.9): tulisan "Al-Qur'an" + bar abu-abunya hilang,
@@ -55,6 +59,8 @@ import com.alquran.pro.ui.update.UpdateViewModel
 class MainActivity : ComponentActivity() {
 
     private val updateViewModel: UpdateViewModel by viewModels()
+    private val quranViewModel: QuranViewModel by viewModels()
+    private val prayerViewModel: PrayerViewModel by viewModels()
 
     // Izin notifikasi (Android 13+) diminta SEBELUM download, supaya
     // notifikasi "PASANG SEKARANG" bisa tampil. Ditolak pun download
@@ -105,9 +111,17 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                // Back sistem: panel update -> detail surah -> hasil
+                // "Cari Ayat" -> tab Home. Tidak ada tombol back di layar.
+                val quranDetail by quranViewModel.detail.collectAsStateWithLifecycle()
+                val quranUi by quranViewModel.uiState.collectAsStateWithLifecycle()
                 BackHandler {
                     if (updateState.panelVisible) {
                         updateViewModel.dismissPanel()
+                    } else if (quranDetail != null) {
+                        quranViewModel.closeDetail()
+                    } else if (quranUi.searchResults != null) {
+                        quranViewModel.clearSearchResults()
                     } else if (selectedTab != HomeTab.HOME) {
                         viewModel.selectTab(HomeTab.HOME)
                     }
@@ -123,11 +137,44 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 ) { innerPadding ->
-                    HomeContent(
-                        quote = quote,
-                        modifier = Modifier.padding(innerPadding),
-                        onHeroLongClick = { updateViewModel.checkForUpdate(manual = true) }
-                    )
+                    when (selectedTab) {
+                        HomeTab.QURAN -> QuranScreen(
+                            viewModel = quranViewModel,
+                            modifier = Modifier.padding(innerPadding)
+                        )
+                        HomeTab.JADWAL -> PrayerScreen(
+                            viewModel = prayerViewModel,
+                            modifier = Modifier.padding(innerPadding)
+                        )
+                        else -> HomeContent(
+                            quote = quote,
+                            modifier = Modifier.padding(innerPadding),
+                            onTileClick = { tile ->
+                                when (tile.name) {
+                                    "Al-Qur'an" -> {
+                                        quranViewModel.closeDetail()
+                                        viewModel.selectTab(HomeTab.QURAN)
+                                    }
+                                    "Jadwal" -> viewModel.selectTab(HomeTab.JADWAL)
+                                    // Tile lain (Tasbih, Tahlil, Hadroh,
+                                    // Kalender, Pengaturan) — Bagian 3/4.
+                                }
+                            },
+                            onQuickActionClick = { action ->
+                                when (action.label) {
+                                    "Cari Surah" -> {
+                                        quranViewModel.closeDetail()
+                                        quranViewModel.clearSearchResults()
+                                        quranViewModel.requestSearchFocus()
+                                        viewModel.selectTab(HomeTab.QURAN)
+                                    }
+                                    // "Hafalan" membuka halaman Bookmark —
+                                    // Bagian 4.
+                                }
+                            },
+                            onHeroLongClick = { updateViewModel.checkForUpdate(manual = true) }
+                        )
+                    }
                 }
 
                 // Panel "Log Pembaruan" — hanya muncul kalau ada update
