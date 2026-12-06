@@ -29,6 +29,12 @@ import kotlinx.coroutines.withContext
  * native mempertahankannya: onCompletion hanya mematikan ikon play.
  * Tombol web "Putar Semua" (playAllVerses) belum di-port, sengaja.
  *
+ * v11.2.18: mini player + Putar Semua + repeat/infinite di-port 1:1
+ * (lihat PlayerState + playAyah/playAllVerses/executePlay di bawah).
+ * Logika onended persis web: single -> ulang ayat yang sama sampai
+ * targetRepeat / infinite; all -> maju ayat dulu, ulang surah dari
+ * ayat 1 hanya di ujung surah.
+ *
  * Qori: dipilih di halaman Al-Qur'an (bukan cuma Pengaturan),
  * tersimpan di prefs "yasin_prayer" key "qori", default "05".
  * Daftar + pref yang sama dipakai ulang Pengaturan (Bagian 4).
@@ -65,6 +71,28 @@ data class TafsirState(
     val loading: Boolean = false
 )
 
+/**
+ * Mini player v11.2.18 — mesin murottal 1:1 web (index.html:682-850).
+ *
+ * playMode 'single' | 'all', targetRepeat 0..8 (siklus toggleRepeat),
+ * isInfiniteLoop, currentRepeatCount — persis variabel global web.
+ * Web TIDAK punya auto-next di luar mode all; native juga tidak.
+ */
+enum class PlayMode { SINGLE, ALL }
+
+data class PlayerState(
+    /** Pill terlihat = audio bunyi (atau sedang disiapkan). */
+    val visible: Boolean = false,
+    /** True selagi prepareAsync berjalan — subtext "Menyiapkan...". */
+    val preparing: Boolean = false,
+    /** Nomor ayat yang sedang bunyi (bukan indeks list). */
+    val ayahNumber: Int = 0,
+    val mode: PlayMode = PlayMode.SINGLE,
+    val targetRepeat: Int = 0,
+    val currentRepeatCount: Int = 0,
+    val isInfiniteLoop: Boolean = false
+)
+
 class QuranViewModel(application: Application) : AndroidViewModel(application) {
 
     private val prefs = application.getSharedPreferences("yasin_bookmarks", Context.MODE_PRIVATE)
@@ -96,6 +124,25 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
     /** Pesan error audio streaming; null = tidak ada. Ditampilkan di detail. */
     private val _audioError = MutableStateFlow<String?>(null)
     val audioError: StateFlow<String?> = _audioError.asStateFlow()
+
+    /** State mini player (v11.2.18) — 1:1 variabel mesin murottal web. */
+    private val _playerState = MutableStateFlow(PlayerState())
+    val playerState: StateFlow<PlayerState> = _playerState.asStateFlow()
+
+    /** Indeks ayat yang sedang bunyi di daftar detail (web: currentIndex). */
+    private var currentIndex = 0
+
+    /**
+     * Ukuran font Arab ayat (sp). Web: currentFontSize rem, awal 2rem,
+     * langkah FONT_STEP 0.2rem, MIN 1.2rem, MAX 3.5rem (index.html:672-674,
+     * 1398-1403). 1rem = 16sp: awal 35sp (= 2.2rem CSS .text-arab yang
+     * dipakai native sejak v11.2.15), langkah 3.2sp, min 19.2sp, max 56sp.
+     * Tersimpan di prefs "yasin_prayer" key "arab_font_size_sp".
+     */
+    private val _arabFontSizeSp = MutableStateFlow(
+        prayerPrefs.getFloat("arab_font_size_sp", 35f)
+    )
+    val arabFontSizeSp: StateFlow<Float> = _arabFontSizeSp.asStateFlow()
 
     /** True sesaat setelah "Cari Surah" ditekan — search field difokuskan. */
     private val _focusSearch = MutableStateFlow(false)
@@ -349,9 +396,12 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * Audio murottal per ayat, streaming URL sesuai qori terpilih
-     * (JANGAN download file audio). Per ayat saja, tanpa auto-next
-     * (perilaku web playVerse mode single).
+     * Audio murottal, streaming URL sesuai qori terpilih (JANGAN
+     * download file audio). Mesin 1:1 web (index.html:732-850).
+     *
+     * playVerse(index): mode single, currentIndex=index,
+     * repeatCount=0, executePlay(). playAllVerses(): mode all,
+     * currentIndex=0, repeatCount=0, executePlay().
      *
      * Generasi playGeneration menutup race lama: ketuk ayat lain /
      * ganti qori / tutup detail selagi prepareAsync berjalan ->
@@ -360,17 +410,101 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
      * ikon play yang nyangkut di ayat yang salah.
      */
     fun togglePlayAyah(index: Int, ayah: AyahJson) {
-        if (_playingIndex.value == index) {
+        if (_playerState.value.visible && currentIndex == index) {
             stopAudio()
             return
         }
+        playAyah(index)
+    }
+
+    /** Web playVerse(index): putar satu ayat, mode single. */
+    fun playAyah(index: Int) {
+        val ayat = _detail.value?.detail?.ayat ?: return
+        if (index !in ayat.indices) return
+        currentIndex = index
+        _playerState.value = _playerState.value.copy(
+            mode = PlayMode.SINGLE, currentRepeatCount = 0
+        )
+        executePlay()
+    }
+
+    /** Web playAllVerses(): putar surah dari ayat 1, mode all. */
+    fun playAllVerses() {
+        val ayat = _detail.value?.detail?.ayat ?: return
+        if (ayat.isEmpty()) return
+        currentIndex = 0
+        _playerState.value = _playerState.value.copy(
+            mode = PlayMode.ALL, currentRepeatCount = 0
+        )
+        executePlay()
+    }
+
+    /**
+     * Web toggleRepeat(): 0 -> 1 -> ... -> 8 -> 0. Badge mini player
+     * menampilkan angka selama targetRepeat > 0. currentRepeatCount
+     * di-reset ke 0 tiap ganti target (persis web).
+     */
+    fun toggleRepeat() {
+        val state = _playerState.value
+        val next = if (state.targetRepeat >= 8) 0 else state.targetRepeat + 1
+        _playerState.value = state.copy(
+            targetRepeat = next, currentRepeatCount = 0
+        )
+    }
+
+    /** Web toggleInfinite(): balik isInfiniteLoop. */
+    fun toggleInfinite() {
+        val state = _playerState.value
+        _playerState.value = state.copy(isInfiniteLoop = !state.isInfiniteLoop)
+    }
+
+    /**
+     * Web changeFontSize(): A+ / A- ubah ukuran font Arab, langkah
+     * 0.2rem (3.2sp), min 1.2rem (19.2sp), max 3.5rem (56sp).
+     * Tersimpan di pref supaya bertahan lewat restart app.
+     */
+    fun changeFontSize(increase: Boolean) {
+        val current = _arabFontSizeSp.value
+        val next = if (increase) current + 3.2f else current - 3.2f
+        val clamped = next.coerceIn(19.2f, 56f)
+        if (clamped == current) return
+        prayerPrefs.edit().putFloat("arab_font_size_sp", clamped).apply()
+        _arabFontSizeSp.value = clamped
+    }
+
+    /**
+     * Web executePlay(): ambil URL audio ayat currentIndex sesuai
+     * qori, prepareAsync streaming, tampilkan mini player +
+     * subtext + highlight ayat. onended persis web:
+     * - single: infinite -> ulang ayat yang sama; else kalau
+     *   currentRepeatCount < targetRepeat -> count++ lalu ulang
+     *   ayat yang sama; else stopAudio().
+     * - all: currentIndex++ dulu; kalau masih ada ayat -> lanjut
+     *   ayat berikutnya (tanpa nambah repeat); kalau sudah ujung
+     *   surah -> infinite: index=0 ulang dari ayat 1; else kalau
+     *   count < target -> count++, index=0, ulang surah; else stop.
+     * Nilai repeat/infinite/mode dibaca SAAT onended (bukan saat
+     * play dimulai), supaya tap tombol repeat selagi bunyi langsung
+     * berlaku — seperti web yang membaca variabel globalnya.
+     */
+    private fun executePlay() {
+        val ayat = _detail.value?.detail?.ayat ?: return
+        if (currentIndex !in ayat.indices) {
+            stopAudio()
+            return
+        }
+        val ayah = ayat[currentIndex]
         val url = ayah.audio.urlForQori(_selectedQori.value)
         if (url.isBlank()) {
             _audioError.value = "Audio tidak tersedia untuk qori ini."
+            stopAudio()
             return
         }
         stopAudio()
         _audioError.value = null
+        _playerState.value = _playerState.value.copy(
+            visible = true, preparing = true, ayahNumber = ayah.nomorAyat
+        )
         val generation = ++playGeneration
         viewModelScope.launch {
             try {
@@ -383,19 +517,52 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
                 player.setDataSource(url)
                 player.setOnPreparedListener { prepared ->
                     if (generation == playGeneration && mediaPlayer == prepared) {
-                        _playingIndex.value = index
+                        _playerState.value = _playerState.value.copy(preparing = false)
+                        _playingIndex.value = currentIndex
                         prepared.start()
                     } else {
                         try { prepared.release() } catch (_: Exception) { }
                     }
                 }
                 player.setOnCompletionListener {
-                    // Per ayat saja: selesai -> berhenti, tanpa auto-next.
-                    if (generation == playGeneration) _playingIndex.value = null
+                    if (generation != playGeneration) return@setOnCompletionListener
+                    val state = _playerState.value
+                    if (state.mode == PlayMode.SINGLE) {
+                        when {
+                            state.isInfiniteLoop -> executePlay()
+                            state.currentRepeatCount < state.targetRepeat -> {
+                                _playerState.value = state.copy(
+                                    currentRepeatCount = state.currentRepeatCount + 1
+                                )
+                                executePlay()
+                            }
+                            else -> stopAudio()
+                        }
+                    } else {
+                        currentIndex++
+                        val verses = _detail.value?.detail?.ayat ?: emptyList()
+                        if (currentIndex < verses.size) {
+                            executePlay()
+                        } else if (state.isInfiniteLoop) {
+                            currentIndex = 0
+                            executePlay()
+                        } else if (state.currentRepeatCount < state.targetRepeat) {
+                            _playerState.value = state.copy(
+                                currentRepeatCount = state.currentRepeatCount + 1
+                            )
+                            currentIndex = 0
+                            executePlay()
+                        } else {
+                            stopAudio()
+                        }
+                    }
                 }
                 player.setOnErrorListener { failed, _, _ ->
                     if (generation == playGeneration) {
                         _playingIndex.value = null
+                        _playerState.value = _playerState.value.copy(
+                            visible = false, preparing = false
+                        )
                         _audioError.value =
                             "Gagal memutar audio. Periksa koneksi internet."
                         if (mediaPlayer == failed) mediaPlayer = null
@@ -407,6 +574,9 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
             } catch (_: Exception) {
                 if (generation == playGeneration) {
                     _playingIndex.value = null
+                    _playerState.value = _playerState.value.copy(
+                        visible = false, preparing = false
+                    )
                     _audioError.value =
                         "Gagal memutar audio. Periksa koneksi internet."
                 }
@@ -414,11 +584,20 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Stop + release. Dipanggil saat: ganti qori, tutup detail,
-     * pindah ayat/halaman, ViewModel cleared. */
+    /**
+     * Stop + release (web stopAudio: pause, sembunyikan mini player,
+     * hapus highlight ayat). Dipanggil saat: ganti qori, tutup
+     * detail, pindah ayat/halaman, tap tombol stop, ViewModel cleared.
+     * targetRepeat / isInfiniteLoop / playMode TIDAK di-reset di sini
+     * (web juga mempertahankannya; di-reset oleh playVerse/playAll
+     * saat putar baru dimulai, dan count di-reset toggleRepeat).
+     */
     fun stopAudio() {
         playGeneration++
         _playingIndex.value = null
+        _playerState.value = _playerState.value.copy(
+            visible = false, preparing = false
+        )
         val player = mediaPlayer
         mediaPlayer = null
         try { player?.stop() } catch (_: Exception) { }

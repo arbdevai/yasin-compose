@@ -1,11 +1,13 @@
 package com.alquran.pro.ui.quran
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,14 +25,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AllInclusive
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.StopCircle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -81,6 +87,13 @@ import com.alquran.pro.ui.theme.YasinSansFamily
  * - Tidak ada TopBar/navbar (dihapus di v11.2.10) dan tidak ada tombol
  *   back di layar — back sistem menutup detail / hasil cari dulu,
  *   lalu kembali ke Home (di MainActivity).
+ * - v11.2.18: mini player (.dynamic-pill) + detail toolbar
+ *   (A- / A+ / Putar Semua) 1:1 web. Pill mengambang di atas tab bar
+ *   (modifier sudah memuat innerPadding Scaffold, jadi bawah Box ini
+ *   = atas tab bar; pill berjarak 10dp di atasnya, persis web
+ *   bottom calc(75px + safe-area) vs tab bar 65px). Toolbar selalu
+ *   tampil di detail dan naik di atas pill saat audio bunyi
+ *   (web .detail-toolbar.audio-active bottom 96px).
  */
 @Composable
 fun QuranScreen(
@@ -90,6 +103,7 @@ fun QuranScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val detail by viewModel.detail.collectAsStateWithLifecycle()
     val tafsir by viewModel.tafsir.collectAsStateWithLifecycle()
+    val playerState by viewModel.playerState.collectAsStateWithLifecycle()
 
     // Pindah halaman (tab lain / Home): hentikan audio. Detail <->
     // daftar tetap dalam satu komposisi yang sama, jadi tidak kena.
@@ -97,18 +111,39 @@ fun QuranScreen(
         onDispose { viewModel.stopAudio() }
     }
 
-    if (detail != null) {
-        SurahDetailContent(
-            viewModel = viewModel,
-            detailState = detail!!,
-            modifier = modifier
-        )
-    } else {
-        SurahListContent(
-            viewModel = viewModel,
-            uiState = uiState,
-            modifier = modifier
-        )
+    // Box penampung overlay: mini player + detail toolbar mengambang
+    // di atas konten, tidak menggeser daftar/hero.
+    Box(modifier = modifier.fillMaxSize()) {
+        if (detail != null) {
+            SurahDetailContent(
+                viewModel = viewModel,
+                detailState = detail!!
+            )
+        } else {
+            SurahListContent(
+                viewModel = viewModel,
+                uiState = uiState
+            )
+        }
+
+        if (detail != null) {
+            DetailToolbar(
+                audioActive = playerState.visible,
+                onDecrease = { viewModel.changeFontSize(increase = false) },
+                onIncrease = { viewModel.changeFontSize(increase = true) },
+                onPlayAll = { viewModel.playAllVerses() },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
+        if (playerState.visible) {
+            MiniPlayer(
+                state = playerState,
+                onToggleRepeat = { viewModel.toggleRepeat() },
+                onToggleInfinite = { viewModel.toggleInfinite() },
+                onStop = { viewModel.stopAudio() },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
     }
 
     if (tafsir != null) {
@@ -116,6 +151,230 @@ fun QuranScreen(
             state = tafsir!!,
             onDismiss = { viewModel.dismissTafsir() }
         )
+    }
+}
+
+// Subtext mini player 1:1 web updatePlayerSubtext():
+// "Menyiapkan..." selagi prepare; "Ayat X" / "Otomatis: Ayat X"
+// + " | ∞" kalau infinite, atau " | Ulang: n/m" kalau target > 0.
+private fun playerSubtext(state: PlayerState): String {
+    if (state.preparing) return "Menyiapkan..."
+    val modeText = if (state.mode == PlayMode.ALL) "Otomatis: " else ""
+    val repeatText = when {
+        state.isInfiniteLoop -> " | ∞"
+        state.targetRepeat > 0 ->
+            " | Ulang: ${state.currentRepeatCount}/${state.targetRepeat}"
+        else -> ""
+    }
+    return modeText + "Ayat ${state.ayahNumber}" + repeatText
+}
+
+// .dynamic-pill 1:1 web (index.html:463-487 + CSS 150-160):
+// pill glass radius 30, padding 10x16, kiri ikon soundwave hijau +
+// "Murottal" + subtext, kanan repeat (badge angka 1-8 kalau
+// targetRepeat > 0) + infinite (oranye kalau aktif) + stop merah.
+// HANYA tampil saat audio bunyi (class .visible di web).
+@Composable
+private fun MiniPlayer(
+    state: PlayerState,
+    onToggleRepeat: () -> Unit,
+    onToggleInfinite: () -> Unit,
+    onStop: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
+            .shadow(12.dp, RoundedCornerShape(30.dp))
+            .clip(RoundedCornerShape(30.dp))
+            .background(YasinColors.DarkGlassBackground)
+            .border(0.5.dp, YasinColors.DarkGlassBorder, RoundedCornerShape(30.dp))
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Icons.Filled.GraphicEq,
+            contentDescription = null,
+            tint = YasinColors.Green,
+            modifier = Modifier.size(26.dp)
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 8.dp)
+        ) {
+            Text(
+                text = "Murottal",
+                fontFamily = YasinSansFamily,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = YasinColors.DarkText
+            )
+            Text(
+                text = playerSubtext(state),
+                fontFamily = YasinSansFamily,
+                fontSize = 12.sp,
+                color = YasinColors.DarkMuted
+            )
+        }
+        // Tombol repeat + badge angka (web #badgeRepeat, oranye solid).
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .clickable { onToggleRepeat() },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Repeat,
+                contentDescription = "Ulang",
+                tint = if (state.targetRepeat > 0) {
+                    YasinColors.AccentOrange
+                } else {
+                    YasinColors.DarkMuted
+                },
+                modifier = Modifier.size(26.dp)
+            )
+            if (state.targetRepeat > 0) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 2.dp, y = (-2).dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(YasinColors.AccentOrange)
+                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = state.targetRepeat.toString(),
+                        fontFamily = YasinSansFamily,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .clickable { onToggleInfinite() },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Filled.AllInclusive,
+                contentDescription = "Ulang tanpa henti",
+                tint = if (state.isInfiniteLoop) {
+                    YasinColors.AccentOrange
+                } else {
+                    YasinColors.DarkMuted
+                },
+                modifier = Modifier.size(24.dp)
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .clickable { onStop() },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Filled.StopCircle,
+                contentDescription = "Berhenti",
+                tint = YasinColors.Red,
+                modifier = Modifier.size(32.dp)
+            )
+        }
+    }
+}
+
+// .detail-toolbar 1:1 web (index.html:503-510 + CSS 161-172):
+// pill glass radius 999, padding 7, tombol A- / A+ (teks oranye
+// 800, min 46x42) + "Putar Semua" oranye solid (ikon play + teks).
+// Selalu tampil di halaman detail; saat mini player aktif naik ke
+// atas pill (web .audio-active bottom 96px).
+@Composable
+private fun DetailToolbar(
+    audioActive: Boolean,
+    onDecrease: () -> Unit,
+    onIncrease: () -> Unit,
+    onPlayAll: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val bottomPadding by animateDpAsState(
+        targetValue = if (audioActive) 80.dp else 10.dp,
+        label = "toolbarBottom"
+    )
+    Row(
+        modifier = modifier
+            .padding(bottom = bottomPadding)
+            .shadow(12.dp, RoundedCornerShape(999.dp))
+            .clip(RoundedCornerShape(999.dp))
+            .background(YasinColors.DarkGlassBackground)
+            .border(0.5.dp, YasinColors.DarkGlassBorder, RoundedCornerShape(999.dp))
+            .padding(7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .height(42.dp)
+                .width(46.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .clickable { onDecrease() },
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "A-",
+                fontFamily = YasinSansFamily,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = YasinColors.AccentOrange
+            )
+        }
+        Box(
+            modifier = Modifier
+                .height(42.dp)
+                .width(46.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .clickable { onIncrease() },
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "A+",
+                fontFamily = YasinSansFamily,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = YasinColors.AccentOrange
+            )
+        }
+        Row(
+            modifier = Modifier
+                .height(42.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(YasinColors.AccentOrange)
+                .clickable { onPlayAll() }
+                .padding(horizontal = 13.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Filled.PlayArrow,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(20.dp)
+            )
+            Text(
+                text = "Putar Semua",
+                fontFamily = YasinSansFamily,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.White,
+                modifier = Modifier.padding(start = 7.dp)
+            )
+        }
     }
 }
 
@@ -657,15 +916,16 @@ private fun SearchHitCard(hit: SearchHitJson, surahName: String, onClick: () -> 
 @Composable
 private fun SurahDetailContent(
     viewModel: QuranViewModel,
-    detailState: SurahDetailState,
-    modifier: Modifier = Modifier
+    detailState: SurahDetailState
 ) {
     val detail = detailState.detail
     val listState = rememberLazyListState()
     val playingIndex by viewModel.playingIndex.collectAsStateWithLifecycle()
+    val playerState by viewModel.playerState.collectAsStateWithLifecycle()
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
     val selectedQori by viewModel.selectedQori.collectAsStateWithLifecycle()
     val audioError by viewModel.audioError.collectAsStateWithLifecycle()
+    val arabFontSizeSp by viewModel.arabFontSizeSp.collectAsStateWithLifecycle()
 
     // Dari hasil "Cari Ayat": scroll ke ayat tujuan + highlight.
     LaunchedEffect(detailState.targetAyah, detail.ayat.size) {
@@ -679,13 +939,31 @@ private fun SurahDetailContent(
         }
     }
 
+    // Web highlightVerse(): ayat yang sedang bunyi di-scroll ke
+    // atas layar. Posisi item ayat = hero + qori + (badge offline?)
+    // + (pesan error audio?) + indeks ayat.
+    LaunchedEffect(playingIndex) {
+        val index = playingIndex
+        if (index != null && detail.ayat.isNotEmpty()) {
+            var position = 2 + index
+            if (detailState.offline && detail.ayat.isNotEmpty()) position += 1
+            if (audioError != null) position += 1
+            listState.animateScrollToItem(position)
+        }
+    }
+
     LazyColumn(
         state = listState,
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .background(YasinColors.DarkBackground)
             .padding(horizontal = 16.dp)
             .padding(top = 2.dp, bottom = 12.dp),
+        // Ruang bawah supaya ayat terakhir tidak tertutup toolbar
+        // mengambang (56dp + jarak) dan mini player bila aktif.
+        contentPadding = PaddingValues(
+            bottom = if (playerState.visible) 128.dp else 68.dp
+        ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -752,6 +1030,7 @@ private fun SurahDetailContent(
                 VerseCard(
                     ayah = ayah,
                     isPlaying = playingIndex == index,
+                    arabFontSizeSp = arabFontSizeSp,
                     isBookmarked = bookmarks.contains("${detail.nomor}:${ayah.nomorAyat}"),
                     onBookmark = { viewModel.toggleBookmark(detail.nomor, ayah.nomorAyat) },
                     onTafsir = {
@@ -808,10 +1087,14 @@ private fun DetailSurahHero(detail: SurahDetailJson) {
 // .verse-card: padding 17, radius 20, border 0.5px, badge nomor,
 // tombol bookmark / Tafsir / play, Arab 2.2rem rata kanan lh 2.05,
 // latin 0.86rem oranye, indo 0.88rem.
+// Ayat yang sedang bunyi: border oranye + latar biru samar
+// (web .verse-card.active). Ukuran Arab dari toolbar A- / A+
+// (v11.2.18), line-height ikut skala 72/35 seperti aslinya.
 @Composable
 private fun VerseCard(
     ayah: AyahJson,
     isPlaying: Boolean,
+    arabFontSizeSp: Float,
     isBookmarked: Boolean,
     onBookmark: () -> Unit,
     onTafsir: () -> Unit,
@@ -821,8 +1104,16 @@ private fun VerseCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(YasinColors.DarkCard)
-            .border(0.5.dp, YasinColors.DarkGlassBorder, RoundedCornerShape(20.dp))
+            .background(
+                if (isPlaying) YasinColors.SurahNumberBackground
+                else YasinColors.DarkCard
+            )
+            .border(
+                0.5.dp,
+                if (isPlaying) YasinColors.AccentOrange
+                else YasinColors.DarkGlassBorder,
+                RoundedCornerShape(20.dp)
+            )
             .padding(17.dp)
     ) {
         Row(
@@ -900,8 +1191,8 @@ private fun VerseCard(
         Text(
             text = ayah.teksArab,
             fontFamily = YasinArabFamily,
-            fontSize = 35.sp,
-            lineHeight = 72.sp,
+            fontSize = arabFontSizeSp.sp,
+            lineHeight = (arabFontSizeSp * 72f / 35f).sp,
             textAlign = TextAlign.End,
             color = YasinColors.DarkText,
             modifier = Modifier

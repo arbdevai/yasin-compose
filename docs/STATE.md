@@ -1,8 +1,55 @@
 # Project State & Session Memory — Al-Qur'an Pro (Migrasi Yasin)
 
+## Mini Player + Putar Semua + Repeat/Infinite (2026-12-06, v11.2.18)
+- Perintah parent: mini player 1:1 web, jangan ubah halaman lain,
+  jangan ubah fondasi offline/qori v11.2.17.
+- File diubah: ui/quran/QuranViewModel.kt (mesin audio ditulis ulang
+  jadi 1:1 web), ui/quran/QuranScreen.kt (MiniPlayer + DetailToolbar
+  + highlight + font Arab dinamis), app/build.gradle.kts (28/11.2.18),
+  docs/PRD.md + docs/STATE.md ini.
+- Mesin murottal (PlayerState: visible, preparing, ayahNumber, mode
+  SINGLE/ALL, targetRepeat 0..8, currentRepeatCount, isInfiniteLoop;
+  var currentIndex) persis variabel global web index.html:682-685.
+  playAyah = playVerse (single, index, count=0), playAllVerses =
+  playAllVerses (all, index=0, count=0), toggleRepeat 0->1..8->0
+  (count di-reset tiap ganti target), toggleInfinite, executePlay
+  (prepareAsync streaming per qori, mini player langsung tampil
+  "Menyiapkan...", highlight + auto-scroll ke ayat yang bunyi).
+  onended persis web: single -> infinite ulang ayat / count<target
+  count++ ulang ayat / else stop; all -> index++ dulu, lanjut ayat
+  berikut tanpa nambah repeat, di ujung surah baru: infinite index=0
+  / count<target count++ + index=0 / else stop. Nilai repeat/
+  infinite/mode dibaca SAAT onended (bukan saat play), jadi tap
+  repeat selagi bunyi langsung berlaku. TIDAK ada auto-next di luar
+  mode all. playGeneration + stopAudio lama dipertahankan (ganti qori
+  -> stop; tutup detail / pindah tab -> stop).
+- MiniPlayer (.dynamic-pill, index.html:463-487): pill glass radius
+  30 padding 10x16, mengambang 10dp di atas tab bar (bawah Box =
+  atas tab bar karena modifier memuat innerPadding Scaffold; =
+  web bottom 75px vs tab bar 65px), HANYA saat audio bunyi.
+  Isi: ikon GraphicEq hijau + "Murottal" + subtext (persis
+  updatePlayerSubtext: "Menyiapkan..." / "Ayat X" / "Otomatis:
+  Ayat X" / " | Ulang: n/m" / " | ∞"), repeat (oranye + badge angka
+  oranye kalau target > 0), infinite AllInclusive (oranye kalau
+  aktif), stop StopCircle merah.
+- DetailToolbar (index.html:503-510): selalu tampil di detail,
+  pill glass radius 999 padding 7, A- / A+ (oranye 800, 46x42) +
+  "Putar Semua" oranye solid (ikon play + teks). A-/A+ ubah font
+  Arab langkah 0.2rem (3.2sp), min 1.2rem (19.2sp), max 3.5rem
+  (56sp), awal 35sp, tersimpan di prefs "yasin_prayer" key
+  "arab_font_size_sp" (line-height ikut skala 72/35). Saat mini
+  player aktif toolbar naik ke 80dp (web .audio-active bottom
+  96px); ayat terakhir diberi ruang bawah 68dp / 128dp supaya
+  tidak tertutup overlay.
+- Ayat yang bunyi: border oranye + latar biru samar (web
+  .verse-card.active), tap ayat lain saat bunyi -> pindah ke ayat
+  itu mode single (playVerse web).
+- v11.2.18 (versionCode 28) — mini player selesai. Bagian 3
+  BELUM dimulai.
+
 ## Status Saat Ini
-- **Fase Aktif:** Revisi fondasi Al-Qur'an (v11.2.17) — user 2026-12-06 19:32 WIB
-- **Versi:** 11.2.17 (versionCode 27) — bump dari 11.2.16/26 untuk revisi fondasi Qur'an
+- **Fase Aktif:** Mini player 1:1 web (v11.2.18) — 2026-12-06
+- **Versi:** 11.2.18 (versionCode 28) — mini player + Putar Semua + repeat/infinite 1:1 web
 - **Status CI Terakhir:** Run 47640944015 HIJAU (2026-12-06, commit 6fbfef20 "Release v11.2.16"). Release v11.2.16 terbit: APK arm64-v8a 12.97 MB + armeabi-v7a 12.97 MB. Bagian 3 BELUM dimulai.
 - **Aturan user 2026-12-06:** Setelah Bagian 1 lolos verify di lokal, JANGAN lanjut ke halaman lain. APK Bagian 1 dikirim ke chat dulu untuk dicek visual 1:1 sebelum Bagian 2 dimulai.
 
