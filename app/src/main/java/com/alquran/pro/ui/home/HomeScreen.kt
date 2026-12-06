@@ -123,18 +123,19 @@ fun HomeContent(
     onTileClick: (HomeTile) -> Unit = {},
     onQuickActionClick: (QuickAction) -> Unit = {}
 ) {
-    // Jarak atas hero DIHAPUS sepenuhnya atas permintaan user
-    // 2026-12-06 (revisi v11.2.12, eksperimen visual): statusBarsPadding
-    // dan padding top 8dp dihapus — hero NEMPEL ke atas layar (y=0,
-    // edge-to-edge), biar user bisa lihat seperti apa. Jangan kembalikan
-    // jarak atas tanpa persetujuan user. Scaffold innerPadding atas = 0.
+    // Jarak atas hero: v11.2.12 nempel atas (0dp) sudah hampir pas menurut
+    // user 2026-12-06 14:47 WIB, cuma perlu turun dikit — tambah 2dp saja.
+    // Yang 8dp kemarin kebanyakan, yang 0 terlalu nempel. Jangan
+    // kembalikan statusBarsPadding() — jarak atas tetap hanya dari
+    // Scaffold innerPadding (status bar) + 2dp ini. Scaffold
+    // innerPadding atas = 0.
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(YasinColors.DarkBackground)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
-            .padding(bottom = 12.dp)
+            .padding(top = 2.dp, bottom = 12.dp)
     ) {
         HomeHero(quote = quote)
         Spacer(modifier = Modifier.height(20.dp))

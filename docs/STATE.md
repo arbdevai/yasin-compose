@@ -61,3 +61,8 @@
 - v11.2.10 (commit e2645bb, CI 47622931403 hijau): TopAppBar dihapus seluruhnya atas permintaan user — tulisan "Al-Qur'an" + bar abu-abu hilang (kelihatan kuno; hero hijau jadi header modern). Deviasi sengaja dari web (.ios-navbar 54px), jangan kembalikan navbar. Hero diberi statusBarsPadding + 16dp.
 - v11.2.11 (commit 53cfc1f, CI 47623474589 hijau): hero terlalu ke bawah (jurang hitam ~45dp) + kepotong saat scroll. Padding atas hero 16dp -> 8dp (total ~30dp).
 - v11.2.12 (2026-12-06, eksperimen visual atas permintaan user): jarak atas hero DIHAPUS sepenuhnya — statusBarsPadding() dan padding top 8dp dihapus dari HomeContent, hero NEMPEL ke atas layar (y=0, edge-to-edge). Jangan kembalikan jarak atas tanpa persetujuan user.
+
+## Revisi jarak atas hero — 0 -> 2dp (2026-12-06, v11.2.13)
+- User setuju versi nempel atas v11.2.12, tapi minta turunin dikit: tambah padding atas 2dp saja. Yang 8dp kemarin kebanyakan, yang 0 terlalu nempel.
+- Fix: HomeContent .padding(bottom = 12.dp) -> .padding(top = 2.dp, bottom = 12.dp). statusBarsPadding() TIDAK dikembalikan.
+- v11.2.13 (versionCode 23) — hero top 2dp.
