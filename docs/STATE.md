@@ -1,10 +1,17 @@
 # Project State & Session Memory — Al-Qur'an Pro (Migrasi Yasin)
 
 ## Status Saat Ini
-- **Fase Aktif:** Bagian 1 — Home Screen 1:1 (SELESAI di lokal, belum push, belum ada APK)
-- **Versi:** 11.2.9 (versionCode 19, disamakan dengan update.json repo web)
-- **Status CI Terakhir:** Belum ada repo tujuan, belum push, belum ada CI run.
+- **Fase Aktif:** Bagian 1 — Home Screen, revisi TopBar (user: "ok gas kerjakan" 2026-12-06 14:25 WIB)
+- **Versi:** 11.2.10 (versionCode 20) — bump dari 11.2.9/19 untuk APK revisi TopBar
+- **Status CI Terakhir:** Release v11.2.9 HIJAU (run 47621658841). Revisi v11.2.10 belum push.
 - **Aturan user 2026-12-06:** Setelah Bagian 1 lolos verify di lokal, JANGAN lanjut ke halaman lain. APK Bagian 1 dikirim ke chat dulu untuk dicek visual 1:1 sebelum Bagian 2 dimulai.
+
+## Revisi TopBar — HAPUS Sepenuhnya (2026-12-06, feedback screenshot APK v11.2.9)
+- User: hapus TopAppBar — tulisan "Al-Qur'an" DAN bar abu-abunya hilang, biar clean. Alasan: TopBar kelihatan kuno, hero hijau sudah jadi header modern.
+- Deviasi sengaja dari web (.ios-navbar 54px); jangan kembalikan navbar.
+- Implementasi: `topBar = { YasinTopBar() }` + import dihapus dari MainActivity.kt; fungsi `YasinTopBar()` dihapus dari HomeScreen.kt (tanpa dead code).
+- Hero TIDAK boleh mepet ke atas: HomeContent sekarang pakai `statusBarsPadding()` + padding atas 16dp (total ~16dp dari bawah status bar ke hero), sejalan dengan page padding 16px + margin hero 4px di web.
+- Yang lain tidak berubah: warna, hero, grid 9 tile, tab bar bawah, teks, font.
 
 ## Fitur yang Selesai Tuntas (Bagian 1)
 - [x] Scaffold proyek Compose (com.alquran.pro) via init_compose_project.py
@@ -41,4 +48,6 @@
 - **Koreksi 1:1 kecil (2026-12-06, sebelum APK pertama):** padding konten Home 12dp -> 16dp (web `.page` padding 16px); border navbar/tab bar yang tadinya keliling diganti divider 0.5dp hanya bawah/atas (web `border-bottom` / `border-top` 0.5px).
 
 ## Status CI Terakhir (update)
-- Run 47621241494 gagal (mergeReleaseResources, app_name apostrof). Perbaikan sudah di-push sebagai commit lanjutan; menunggu run berikutnya hijau.
+- Run 47621241494 gagal (mergeReleaseResources, app_name apostrof). Perbaikan di-push commit 5974063 "Release v11.2.9".
+- **Run 47621658841 HIJAU (2026-12-06). Release v11.2.9 terbit:** https://github.com/arbdevai/yasin-compose/releases/tag/v11.2.9 — APK arm64-v8a 12.84 MB + armeabi-v7a 12.84 MB. Visual check user masih tertunda.
+- Repo: https://github.com/arbdevai/yasin-compose (public, main, head 5974063). Keystore baru: ~/workspace/yasin-migration/keystore/yasin-release.keystore, creds di ~/.yasin-release-signing.env (0600), 4 secrets sudah di repo. JANGAN pakai keystore drxtool/slauncher untuk app ini.

@@ -3,7 +3,7 @@
 ## 1. Identitas Aplikasi
 - **Nama Aplikasi:** Al-Qur'an Pro
 - **Package Name:** com.alquran.pro (sama dengan APK web lama, update seamless tanpa uninstall — update.json repo web)
-- **Version:** 11.2.9 (versionCode 19, sama dengan update.json repo web)
+- **Version:** 11.2.10 (versionCode 20; 11.2.9/19 = APK Bagian 1 awal, 11.2.10 = revisi hapus TopBar)
 - **Min SDK / Target SDK:** 26 / 36
 - **Arsitektur:** Single-Activity, Jetpack Compose Material3. Data -> ViewModel (StateFlow) -> UI.
 - **Sumber desain:** Sahalarbani/yasin (web WebView) -> Kotlin native 1:1. Token persis di `~/workspace/yasin-migration/DESIGN-TOKENS.md`. JANGAN redesign.

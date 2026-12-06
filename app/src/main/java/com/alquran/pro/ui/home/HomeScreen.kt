@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -54,36 +55,11 @@ import com.alquran.pro.ui.theme.YasinSansFamily
  * navigasi ke halaman lain dikerjakan di Bagian 2 (lihat docs/STATE.md).
  */
 
-// .ios-navbar: fixed 54px, glass blur 30px, border-bottom 0.5px.
-// Blur kaca di Compose tidak ada padanan 1:1 tanpa efek mahal; dipakai
-// warna glass asli rgba(28,28,30,0.65) sebagai permukaan solid-transparan
-// di tempat aslinya (lihat docs/STATE.md).
-@Composable
-fun YasinTopBar() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(54.dp)
-            .background(YasinColors.DarkGlassBackground),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = "Al-Qur'an",
-            fontFamily = YasinSansFamily,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = YasinColors.DarkText
-        )
-        // Web: border-bottom 0.5px saja (bukan border keliling).
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(0.5.dp)
-                .background(YasinColors.DarkGlassBorder)
-        )
-    }
-}
+// TopAppBar DIHAPUS 2026-12-06 atas permintaan user (feedback screenshot
+// APK v11.2.9): tulisan "Al-Qur'an" + bar abu-abunya hilang semua, karena
+// kelihatan kuno — hero hijau sudah jadi header modern. Deviasi sengaja
+// dari web (.ios-navbar 54px); fungsi YasinTopBar() dihapus, jangan
+// kembalikan navbar. Jarak atas hero diatur di HomeContent di bawah.
 
 // .ios-tab-bar: fixed bottom, height 65px + safe-area, glass blur 30px,
 // border-top 0.5px, tab-item width 60px, ikon 1.5rem, label 0.65rem.
@@ -148,12 +124,19 @@ fun HomeContent(
     onTileClick: (HomeTile) -> Unit = {},
     onQuickActionClick: (QuickAction) -> Unit = {}
 ) {
+    // Tanpa TopBar, Scaffold innerPadding atas = 0. Supaya hero hijau
+    // TIDAK mepet ke status bar (permintaan user 2026-12-06): beri
+    // statusBarsPadding + 16dp jarak atas — total ~16dp dari bawah
+    // status bar ke hero, sejalan dengan page padding 16px + margin
+    // hero 4px di web.
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(YasinColors.DarkBackground)
+            .statusBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = 16.dp)
+            .padding(top = 16.dp, bottom = 12.dp)
     ) {
         HomeHero(quote = quote)
         Spacer(modifier = Modifier.height(20.dp))
