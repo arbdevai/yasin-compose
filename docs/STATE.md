@@ -1,9 +1,9 @@
 # Project State & Session Memory — Al-Qur'an Pro (Migrasi Yasin)
 
 ## Status Saat Ini
-- **Fase Aktif:** Bagian 1 — Home Screen, revisi jarak atas hero (v11.2.11) — user setuju 2026-12-06 14:33 WIB ("nah betull")
-- **Versi:** 11.2.11 (versionCode 21) — bump dari 11.2.10/20 untuk fix jarak atas hero
-- **Status CI Terakhir:** Run 47622931403 HIJAU (2026-12-06, commit e2645bb "Release v11.2.10"). Release v11.2.10 terbit: APK arm64-v8a 12.84 MB + armeabi-v7a 12.84 MB. Visual check user masih tertunda; Bagian 2 BELUM dimulai.
+- **Fase Aktif:** Revisi Jadwal — auto-detect lokasi GPS (v11.2.16) — user 2026-12-06 17:50 WIB
+- **Versi:** 11.2.16 (versionCode 26) — bump dari 11.2.15/25 untuk revisi Jadwal
+- **Status CI Terakhir:** (diisi setelah push v11.2.16; v11.2.15 Bagian 2 selesai, lihat bawah)
 - **Aturan user 2026-12-06:** Setelah Bagian 1 lolos verify di lokal, JANGAN lanjut ke halaman lain. APK Bagian 1 dikirim ke chat dulu untuk dicek visual 1:1 sebelum Bagian 2 dimulai.
 
 ## Revisi TopBar — HAPUS Sepenuhnya (2026-12-06, feedback screenshot APK v11.2.9)
@@ -232,3 +232,50 @@ Semua hero halaman berikutnya HARUS sama dengan Home v11.2.13: Scaffold status b
   hasil "Cari Ayat" -> Home.
 - v11.2.15 (versionCode 25) — Bagian 2 selesai. Bagian 3
   (Tahlil/Tasbih/Hadroh/Doa Tahlil) BELUM dimulai.
+
+## Revisi Jadwal — Auto-Detect Lokasi GPS (2026-12-06, v11.2.16)
+- File baru: ui/prayer/LocationDetector.kt (koordinat LocationManager
+  + reverse geocode + fuzzy match). PrayerApi.kt: +fetchReverseGeocode
+  (Nominatim, User-Agent wajib berisi BuildConfig.VERSION_NAME).
+  Manifest: +ACCESS_FINE_LOCATION + ACCESS_COARSE_LOCATION.
+- Alur (port autoDetectLocationFromGPS() web baris 1070-1160):
+  last-known GPS/network segar (<10 mnt) -> requestSingleUpdate GPS
+  (timeout 8 dtk) -> network (8 dtk) -> reverse geocode Geocoder
+  Android dulu, fallback Nominatim (zoom=10, addressdetails=1) ->
+  cocokkan ke /kota/semua dengan scoring web (exact 100, contains
+  80/70, tanpa prefix KAB./KOTA 90/60, ambang 60).
+- "Cari yang TERDEKAT" (perluasan dari web): web hanya memakai SATU
+  nama (county || city || ... || state). Native mencoba RANTAI nama
+  spesifik -> luas (kabupaten -> kota -> provinsi/state); kalau tidak
+  ada yang lolos ambang 60, dipakai kecocokan terbaik selama skor
+  >= 40, dan pesan menyebut "(kota terdekat yang cocok di daftar)".
+  Daftar MyQuran tidak membawa koordinat, jadi "terdekat" = cocok
+  nama terbaik, bukan jarak geografis.
+- Izin: popup sistem ACCESS_FINE_LOCATION via ActivityResultLauncher
+  (nonce StateFlow dari ViewModel). TIDAK dipop otomatis saat pertama
+  buka — kalau izin belum ada, halaman menampilkan penjelasan di
+  bawah kartu lokasi ("Ketuk kartu lokasi untuk mendeteksi...").
+  Ketuk kartu lokasi = deteksi ulang (minta izin dulu bila perlu).
+- Pemicu: pertama buka Jadwal kalau belum pernah terdeteksi DAN belum
+  pernah pilih manual (flag hasAutoDetectedLocation +
+  hasManualLocation di prefs "yasin_prayer"). Migrasi v11.2.15:
+  kota_id != 1632 dianggap sudah dipilih manual (dulu tidak ada
+  flag). Hasil tersimpan (kota_id + lokasi + hasAutoDetectedLocation),
+  tidak deteksi ulang tiap buka.
+- Gagal total TIDAK PERNAH mengosongkan jadwal: GPS mati / izin
+  ditolak / nama tidak ada di daftar / offline -> jadwal kota
+  sebelumnya / default (1632 KOTA KEDIRI) tetap tampil + pesan jelas
+  di bawah kartu lokasi ("...jadwal tetap memakai X") + tombol
+  "Pilih manual". Dialog pilih kota otomatis terbuka HANYA bila
+  deteksi dipicu ketukan pengguna (bukan auto pertama buka).
+  Dialog pilih kota juga mendapat baris "Deteksi lokasi GPS" di atas.
+- Dihapus dari halaman Jadwal (bukan dari rencana migrasi): tombol/
+  kartu "Kalender" di samping kartu lokasi (kartu lokasi kini
+  selebar penuh, ikon MyLocation di ujung kanan + spinner saat
+  mendeteksi); kartu "Azan Otomatis" (switch) + "Volume Azan"
+  (slider) — PINDAH ke Pengaturan Bagian 4. Nilai azan_auto /
+  azan_volume di prefs TIDAK dihapus / di-reset; setter + StateFlow
+  tetap ada di PrayerViewModel untuk dipakai Bagian 4.
+- Hero Jadwal tidak berubah (Scaffold inset + 2dp, tanpa TopBar).
+  Home dan halaman Qur'an tidak disentuh.
+- v11.2.16 (versionCode 26) — revisi Jadwal selesai. Bagian 3 BELUM dimulai.

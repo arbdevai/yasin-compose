@@ -1,5 +1,8 @@
 package com.alquran.pro.ui.prayer
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,22 +26,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
-import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,8 +69,11 @@ import com.alquran.pro.ui.theme.YasinSansFamily
  *   padding 13 16, highlight = gray-fill + border kiri 4px oranye.
  * - Tidak ada TopBar/navbar (dihapus di v11.2.10) dan tidak ada tombol
  *   back di layar — back sistem kembali ke Home (di MainActivity).
- * - Tombol "Kalender" di web membuka kalenderPage — halaman Kalender
- *   baru dibangun di Bagian 4, jadi di sini belum berfungsi.
+ * - Revisi v11.2.16: tombol "Kalender" di samping kartu lokasi DIHAPUS
+ *   total (halaman Kalender tetap ada di rencana Bagian 4); kartu
+ *   "Azan Otomatis" + "Volume Azan" DIPINDAH ke Pengaturan (Bagian 4)
+ *   — nilainya tetap tersimpan di prefs, hanya kartunya yang dihapus.
+ *   Kartu lokasi sekarang selebar penuh; ketuk = deteksi ulang GPS.
  */
 @Composable
 fun PrayerScreen(
@@ -86,8 +89,19 @@ fun PrayerScreen(
     val nextPrayer by viewModel.nextPrayer.collectAsStateWithLifecycle()
     val countdown by viewModel.countdown.collectAsStateWithLifecycle()
     val citySheetOpen by viewModel.citySheetOpen.collectAsStateWithLifecycle()
-    val azanAuto by viewModel.azanAuto.collectAsStateWithLifecycle()
-    val azanVolume by viewModel.azanVolume.collectAsStateWithLifecycle()
+    val detectNotice by viewModel.detectNotice.collectAsStateWithLifecycle()
+    val detecting by viewModel.detecting.collectAsStateWithLifecycle()
+    val permissionNonce by viewModel.permissionRequestNonce.collectAsStateWithLifecycle()
+
+    // Popup izin lokasi sistem (ACCESS_FINE_LOCATION), dipicu ViewModel.
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted -> viewModel.onLocationPermissionResult(granted) }
+    LaunchedEffect(permissionNonce) {
+        if (permissionNonce > 0) {
+            permissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+    }
 
     Column(
         modifier = modifier
@@ -101,9 +115,15 @@ fun PrayerScreen(
         Spacer(modifier = Modifier.height(14.dp))
         PrayerActions(
             locationName = locationName,
-            onLocationClick = { viewModel.openCitySheet() },
-            onCalendarClick = { /* Kalender — Bagian 4 */ }
+            detecting = detecting,
+            onLocationClick = { viewModel.requestDetect() }
         )
+        if (detectNotice != null) {
+            DetectNoticeRow(
+                notice = detectNotice!!,
+                onManualClick = { viewModel.openCitySheet() }
+            )
+        }
         Spacer(modifier = Modifier.height(16.dp))
         PrayerScheduleCard(
             jadwal = jadwal,
@@ -111,13 +131,6 @@ fun PrayerScreen(
             loading = loading,
             loadFailed = loadFailed,
             onRetry = { viewModel.retryLoad() }
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        AzanSettingsCard(
-            azanAuto = azanAuto,
-            azanVolume = azanVolume,
-            onAzanAutoChange = { viewModel.setAzanAuto(it) },
-            onAzanVolumeChange = { viewModel.setAzanVolume(it) }
         )
         Spacer(modifier = Modifier.height(12.dp))
     }
@@ -211,96 +224,107 @@ private fun PrayerHero(clock: String, dateText: String, countdown: String) {
     }
 }
 
-// .prayer-actions: lokasi (1fr) + tombol Kalender 88px.
+// .prayer-actions v11.2.16: kartu lokasi selebar penuh (tombol Kalender
+// dihapus). Ketuk kartu = deteksi ulang lokasi GPS.
 @Composable
 private fun PrayerActions(
     locationName: String,
-    onLocationClick: () -> Unit,
-    onCalendarClick: () -> Unit
+    detecting: Boolean,
+    onLocationClick: () -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(YasinColors.DarkCard)
+            .border(0.5.dp, YasinColors.DarkGlassBorder, RoundedCornerShape(18.dp))
+            .clickable { onLocationClick() }
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
+        Box(
             modifier = Modifier
-                .weight(1f)
-                .clip(RoundedCornerShape(18.dp))
-                .background(YasinColors.DarkCard)
-                .border(0.5.dp, YasinColors.DarkGlassBorder, RoundedCornerShape(18.dp))
-                .clickable { onLocationClick() }
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .size(38.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(YasinColors.LocationIconBackground),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(YasinColors.LocationIconBackground),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.LocationOn,
-                    contentDescription = null,
-                    tint = YasinColors.AccentOrange,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 12.dp)
-            ) {
-                Text(
-                    text = "Lokasi Saat Ini",
-                    fontFamily = YasinSansFamily,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = YasinColors.DarkMuted
-                )
-                Text(
-                    text = locationName,
-                    fontFamily = YasinSansFamily,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = YasinColors.DarkText,
-                    maxLines = 1,
-                    modifier = Modifier.padding(top = 3.dp)
-                )
-            }
+            Icon(
+                imageVector = Icons.Filled.LocationOn,
+                contentDescription = null,
+                tint = YasinColors.AccentOrange,
+                modifier = Modifier.size(20.dp)
+            )
         }
         Column(
             modifier = Modifier
-                .width(88.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(YasinColors.DarkCard)
-                .border(0.5.dp, YasinColors.DarkGlassBorder, RoundedCornerShape(18.dp))
-                .clickable { onCalendarClick() }
-                .padding(10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+                .weight(1f)
+                .padding(start = 12.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(YasinColors.LocationIconBackground),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.CalendarMonth,
-                    contentDescription = null,
-                    tint = YasinColors.AccentOrange,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
             Text(
-                text = "Kalender",
+                text = "Lokasi Saat Ini",
                 fontFamily = YasinSansFamily,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
-                color = YasinColors.DarkMuted,
-                modifier = Modifier.padding(top = 6.dp)
+                color = YasinColors.DarkMuted
+            )
+            Text(
+                text = locationName,
+                fontFamily = YasinSansFamily,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = YasinColors.DarkText,
+                maxLines = 1,
+                modifier = Modifier.padding(top = 3.dp)
+            )
+        }
+        if (detecting) {
+            CircularProgressIndicator(
+                color = YasinColors.AccentOrange,
+                strokeWidth = 2.dp,
+                modifier = Modifier.size(20.dp)
+            )
+        } else {
+            Icon(
+                imageVector = Icons.Filled.MyLocation,
+                contentDescription = null,
+                tint = YasinColors.DarkMuted,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+// Pesan status deteksi lokasi (v11.2.16) di bawah kartu lokasi.
+@Composable
+private fun DetectNoticeRow(
+    notice: DetectNotice,
+    onManualClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 4.dp, top = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = notice.message,
+            fontFamily = YasinSansFamily,
+            fontSize = 12.sp,
+            lineHeight = 17.sp,
+            color = YasinColors.DarkMuted,
+            modifier = Modifier.weight(1f)
+        )
+        if (notice.showManualAction) {
+            Text(
+                text = "Pilih manual",
+                fontFamily = YasinSansFamily,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = YasinColors.AccentOrange,
+                modifier = Modifier
+                    .clickable { onManualClick() }
+                    .padding(start = 8.dp, top = 4.dp, bottom = 4.dp)
             )
         }
     }
@@ -420,113 +444,6 @@ private fun PrayerScheduleCard(
     }
 }
 
-// Pengaturan azan dari panel Pengaturan web: "Azan Otomatis" (switch
-// hijau saat aktif) + "Volume Azan" 20-100% langkah 5. Nilai tersimpan;
-// penjadwalan azan sungguhan (AlarmManager) belum dibangun — Bagian 4.
-@Composable
-private fun AzanSettingsCard(
-    azanAuto: Boolean,
-    azanVolume: Int,
-    onAzanAutoChange: (Boolean) -> Unit,
-    onAzanVolumeChange: (Int) -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(YasinColors.DarkCard)
-            .border(0.5.dp, YasinColors.DarkGlassBorder, RoundedCornerShape(20.dp))
-            .padding(16.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Azan Otomatis",
-                    fontFamily = YasinSansFamily,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = YasinColors.DarkText
-                )
-                Text(
-                    text = "Notifikasi & Audio Latar Belakang",
-                    fontFamily = YasinSansFamily,
-                    fontSize = 12.sp,
-                    color = YasinColors.DarkMuted,
-                    modifier = Modifier.padding(top = 2.dp)
-                )
-            }
-            Switch(
-                checked = azanAuto,
-                onCheckedChange = onAzanAutoChange,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color.White,
-                    checkedTrackColor = YasinColors.Green,
-                    uncheckedThumbColor = Color.White,
-                    uncheckedTrackColor = Color(0xFF39393D),
-                    uncheckedBorderColor = Color.Transparent
-                )
-            )
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(
-                    text = "Volume Azan",
-                    fontFamily = YasinSansFamily,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = YasinColors.DarkText
-                )
-                Text(
-                    text = "Minimal 20% - Maksimal 100%",
-                    fontFamily = YasinSansFamily,
-                    fontSize = 12.sp,
-                    color = YasinColors.DarkMuted,
-                    modifier = Modifier.padding(top = 2.dp)
-                )
-            }
-            Text(
-                text = "$azanVolume%",
-                fontFamily = YasinSansFamily,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = YasinColors.AccentOrange
-            )
-        }
-        Slider(
-            value = azanVolume.toFloat(),
-            onValueChange = { onAzanVolumeChange(it.toInt()) },
-            valueRange = 20f..100f,
-            steps = 15,
-            colors = SliderDefaults.colors(
-                thumbColor = YasinColors.AccentOrange,
-                activeTrackColor = YasinColors.AccentOrange,
-                inactiveTrackColor = YasinColors.DarkGrayFill
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 4.dp)
-        )
-        Text(
-            text = "Penjadwalan azan otomatis belum aktif di bagian ini — pengaturan di atas tersimpan dan dipakai mulai Bagian 4 (Pengaturan).",
-            fontFamily = YasinSansFamily,
-            fontSize = 12.sp,
-            lineHeight = 17.sp,
-            color = YasinColors.DarkMuted,
-            modifier = Modifier.padding(top = 8.dp)
-        )
-    }
-}
-
 // Sheet pilih kota web (#locationSheet) -> dialog native: cari + daftar.
 @Composable
 private fun CityPickerDialog(viewModel: PrayerViewModel) {
@@ -549,6 +466,31 @@ private fun CityPickerDialog(viewModel: PrayerViewModel) {
         },
         text = {
             Column(modifier = Modifier.heightIn(max = 420.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(YasinColors.LocationIconBackground)
+                        .clickable { viewModel.retryDetectFromDialog() }
+                        .padding(horizontal = 12.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.MyLocation,
+                        contentDescription = null,
+                        tint = YasinColors.AccentOrange,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = "Deteksi lokasi GPS",
+                        fontFamily = YasinSansFamily,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = YasinColors.AccentOrange,
+                        modifier = Modifier.padding(start = 10.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
                 TextField(
                     value = query,
                     onValueChange = { viewModel.onCityQueryChange(it) },

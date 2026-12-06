@@ -3,7 +3,7 @@
 ## 1. Identitas Aplikasi
 - **Nama Aplikasi:** Al-Qur'an Pro
 - **Package Name:** com.alquran.pro (sama dengan APK web lama, update seamless tanpa uninstall — update.json repo web)
-- **Version:** 11.2.15 (versionCode 25; Bagian 2 Al-Qur'an + Jadwal Sholat — lihat docs/STATE.md)
+- **Version:** 11.2.16 (versionCode 26; revisi Jadwal: auto-detect lokasi GPS, hapus tombol Kalender + kartu azan dari halaman Jadwal — lihat docs/STATE.md)
 - **Min SDK / Target SDK:** 26 / 36
 - **Arsitektur:** Single-Activity, Jetpack Compose Material3. Data -> ViewModel (StateFlow) -> UI.
 - **Sumber desain:** Sahalarbani/yasin (web WebView) -> Kotlin native 1:1. Token persis di `~/workspace/yasin-migration/DESIGN-TOKENS.md`. JANGAN redesign.

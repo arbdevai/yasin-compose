@@ -1,9 +1,13 @@
 package com.alquran.pro.ui.prayer
 
+import android.Manifest
 import android.app.Application
 import android.content.Context
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,19 +22,31 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * Bagian 2 — Jadwal Sholat.
+ * Bagian 2 — Jadwal Sholat. Revisi v11.2.16: auto-detect lokasi GPS.
  *
- * Alur web (initJadwalSholat + calculateCountdown + updateClock di
+ * Alur web (initJadwalSholat + autoDetectLocationFromGPS() di
  * index.html): jam berjalan tiap detik (Asia/Jakarta), tanggal id-ID,
  * jadwal hari ini dari MyQuran v2 untuk kotaId tersimpan (default
- * '1632'), countdown ke sholat berikutnya ("Menuju SUBUH - 01:23:45",
- * kalau semua sudah lewat -> Imsak besok), baris sholat berikutnya
- * di-highlight, pilih kota lewat sheet pencarian.
+ * '1632' = KOTA KEDIRI), countdown ke sholat berikutnya ("Menuju
+ * SUBUH - 01:23:45", kalau semua sudah lewat -> Imsak besok), baris
+ * sholat berikutnya di-highlight, pilih kota lewat dialog pencarian.
  *
- * Azan Otomatis + Volume Azan (dari panel Pengaturan web): nilainya
- * disimpan di sini dan dipakai nanti. Penjadwalan azan sungguhan
- * (AlarmManager + izin exact alarm, dulu via AndroidBridge) BELUM
- * dibangun di bagian ini — lihat docs/STATE.md Bagian 2.
+ * Auto-detect (v11.2.16): jalan saat pertama kali buka Jadwal kalau
+ * belum pernah terdeteksi DAN belum pernah pilih manual. Izin lokasi
+ * (ACCESS_FINE_LOCATION) diminta lewat popup sistem — tapi TIDAK
+ * dipop otomatis saat pertama buka: kalau izin belum ada, halaman
+ * menampilkan penjelasan di kartu lokasi dan deteksi jalan saat
+ * pengguna mengetuk kartu lokasi. Ketuk kartu lokasi kapan saja =
+ * deteksi ulang. Hasil tersimpan di prefs "yasin_prayer" (kota_id +
+ * lokasi + hasAutoDetectedLocation) supaya tidak deteksi ulang tiap
+ * buka. Gagal deteksi (GPS mati / izin ditolak / nama tidak ada di
+ * daftar / offline) TIDAK PERNAH mengosongkan jadwal: jadwal kota
+ * sebelumnya / default tetap tampil + pesan jelas + dialog pilih
+ * kota manual dibuka.
+ *
+ * Pengaturan azan (toggle + volume) TETAP tersimpan di prefs yang
+ * sama dan dipakai Pengaturan Bagian 4 — kartunya hanya dipindah
+ * dari halaman ini, nilainya tidak dihapus / di-reset.
  */
 class PrayerViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -79,6 +95,24 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
 
     private var citiesLoaded = false
 
+    /** Pesan status deteksi lokasi (null = tidak ada pesan). */
+    private val _detectNotice = MutableStateFlow<DetectNotice?>(null)
+    val detectNotice: StateFlow<DetectNotice?> = _detectNotice.asStateFlow()
+
+    /** True selama GPS + reverse geocode + pencocokan berjalan. */
+    private val _detecting = MutableStateFlow(false)
+    val detecting: StateFlow<Boolean> = _detecting.asStateFlow()
+
+    /**
+     * Pemicu popup izin lokasi. Screen mengamati angka ini: tiap
+     * kenaikan -> ActivityResultLauncher meminta ACCESS_FINE_LOCATION.
+     * ViewModel tidak bisa meminta izin sendiri.
+     */
+    private val _permissionRequestNonce = MutableStateFlow(0)
+    val permissionRequestNonce: StateFlow<Int> = _permissionRequestNonce.asStateFlow()
+
+    private var noticeJob: Job? = null
+
     /** Pengaturan azan (panel Pengaturan web) — tersimpan, dipakai Bagian 4. */
     private val _azanAuto = MutableStateFlow(prefs.getBoolean("azan_auto", false))
     val azanAuto: StateFlow<Boolean> = _azanAuto.asStateFlow()
@@ -94,7 +128,10 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
         _locationName.value = prefs.getString("lokasi", "")?.takeIf { it.isNotBlank() }
             ?: "Memuat lokasi..."
         viewModelScope.launch {
-            loadJadwal()
+            // Auto-detect dulu; kalau tidak jalan (sudah terdeteksi /
+            // sudah pilih manual / belum ada izin), muat jadwal kota
+            // tersimpan seperti biasa — halaman tidak pernah blank.
+            if (!tryAutoDetectFirstOpen()) loadJadwal()
             while (isActive) {
                 tickClock()
                 delay(1000)
@@ -199,6 +236,172 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    // ---- Auto-detect lokasi GPS (v11.2.16) -------------------------------
+
+    private fun hasLocationPermission(): Boolean {
+        val app = getApplication<Application>()
+        return ContextCompat.checkSelfPermission(
+            app, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(
+                app, Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    /**
+     * Auto-detect saat pertama buka Jadwal. True kalau deteksi jalan
+     * dan kota diterapkan (jadwal sudah dimuat ulang di dalamnya).
+     * False kalau tidak perlu / tidak bisa — pemanggil lalu memuat
+     * jadwal kota tersimpan seperti biasa.
+     */
+    private suspend fun tryAutoDetectFirstOpen(): Boolean {
+        val hasAuto = prefs.getBoolean("hasAutoDetectedLocation", false)
+        var hasManual = prefs.getBoolean("hasManualLocation", false)
+        if (!hasAuto && !hasManual) {
+            // Migrasi v11.2.15: pilih kota manual belum menandai flag.
+            // Kota yang sudah bukan default 1632 pasti dipilih manual.
+            val kotaId = prefs.getString("kota_id", "1632") ?: "1632"
+            if (kotaId != "1632") {
+                hasManual = true
+                prefs.edit().putBoolean("hasManualLocation", true).apply()
+            }
+        }
+        if (hasAuto || hasManual) return false
+        if (!hasLocationPermission()) {
+            // Sengaja TIDAK memunculkan popup izin otomatis saat
+            // pertama buka — jelaskan dulu di UI; pengguna mengetuk
+            // kartu lokasi untuk mengizinkan + mendeteksi.
+            _detectNotice.value = DetectNotice(
+                "Ketuk kartu lokasi untuk mendeteksi lokasi GPS secara otomatis."
+            )
+            return false
+        }
+        return performDetect(userTriggered = false)
+    }
+
+    /** Ketuk kartu lokasi: minta izin dulu kalau belum ada, lalu deteksi. */
+    fun requestDetect() {
+        if (_detecting.value) return
+        if (!hasLocationPermission()) {
+            _detectNotice.value = DetectNotice(
+                "Aplikasi butuh izin lokasi untuk mendeteksi kota terdekat."
+            )
+            _permissionRequestNonce.value += 1
+            return
+        }
+        viewModelScope.launch { performDetect(userTriggered = true) }
+    }
+
+    /** Hasil popup izin sistem (dari ActivityResultLauncher di Screen). */
+    fun onLocationPermissionResult(granted: Boolean) {
+        if (granted) {
+            viewModelScope.launch { performDetect(userTriggered = true) }
+        } else {
+            showNoticeTimed(
+                DetectNotice(
+                    "Izin lokasi ditolak — jadwal tetap memakai " +
+                        "${currentLocationLabel()}.",
+                    showManualAction = true
+                )
+            )
+        }
+    }
+
+    /** Deteksi ulang dari dalam dialog pilih kota. */
+    fun retryDetectFromDialog() {
+        closeCitySheet()
+        requestDetect()
+    }
+
+    /**
+     * Satu kali jalan deteksi. True kalau kota diterapkan (jadwal
+     * dimuat ulang). False kalau gagal — jadwal yang sedang tampil
+     * TIDAK disentuh, hanya pesan + (bila dipicu ketukan pengguna)
+     * dialog pilih kota manual.
+     */
+    private suspend fun performDetect(userTriggered: Boolean): Boolean {
+        _detecting.value = true
+        _detectNotice.value = DetectNotice("Mendeteksi lokasi GPS…")
+        val result = LocationDetector.detect(getApplication())
+        _detecting.value = false
+        when (result) {
+            is DetectResult.Found -> {
+                prefs.edit()
+                    .putString("kota_id", result.city.id)
+                    .putString("lokasi", result.city.lokasi)
+                    .putBoolean("hasAutoDetectedLocation", true)
+                    .apply()
+                _locationName.value = result.city.lokasi
+                // Skor < 60 = cocok longgar: kota itu yang terdekat di
+                // daftar, bukan nama persis — katakan sejujurnya.
+                val nearest = if (result.score < 60) {
+                    " (kota terdekat yang cocok di daftar)"
+                } else {
+                    ""
+                }
+                showNoticeTimed(
+                    DetectNotice("Lokasi terdeteksi: ${result.city.lokasi}$nearest")
+                )
+                loadJadwal()
+                return true
+            }
+            is DetectResult.NotFound -> {
+                val place = result.placeName?.let { " ($it)" } ?: ""
+                showNoticeTimed(
+                    DetectNotice(
+                        "Lokasi tidak ditemukan di daftar$place — jadwal " +
+                            "tetap memakai ${currentLocationLabel()}.",
+                        showManualAction = true
+                    )
+                )
+                if (userTriggered) openCitySheet()
+                return false
+            }
+            DetectResult.GpsUnavailable -> {
+                showNoticeTimed(
+                    DetectNotice(
+                        "GPS tidak aktif atau tidak ada sinyal — jadwal " +
+                            "tetap memakai ${currentLocationLabel()}.",
+                        showManualAction = true
+                    )
+                )
+                if (userTriggered) openCitySheet()
+                return false
+            }
+            DetectResult.NetworkError -> {
+                showNoticeTimed(
+                    DetectNotice(
+                        "Tidak ada koneksi — tidak bisa mendeteksi lokasi. " +
+                            "Jadwal tetap memakai ${currentLocationLabel()}."
+                    )
+                )
+                return false
+            }
+        }
+    }
+
+    private fun currentLocationLabel(): String {
+        val saved = prefs.getString("lokasi", "")?.takeIf { it.isNotBlank() }
+        if (saved != null) return saved
+        val shown = _locationName.value
+        return if (shown.isNotBlank() && shown != "Memuat lokasi...") {
+            shown
+        } else {
+            "KOTA KEDIRI"
+        }
+    }
+
+    private fun showNoticeTimed(notice: DetectNotice, millis: Long = 10_000L) {
+        _detectNotice.value = notice
+        noticeJob?.cancel()
+        noticeJob = viewModelScope.launch {
+            delay(millis)
+            if (_detectNotice.value == notice) _detectNotice.value = null
+        }
+    }
+
+    // ---- Pilih kota manual -------------------------------------------------
+
     fun openCitySheet() {
         _citySheetOpen.value = true
         if (!citiesLoaded) loadCities()
@@ -235,6 +438,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
         prefs.edit()
             .putString("kota_id", city.id)
             .putString("lokasi", city.lokasi)
+            .putBoolean("hasManualLocation", true)
             .apply()
         _locationName.value = city.lokasi
         closeCitySheet()
@@ -253,3 +457,9 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
         prefs.edit().putInt("azan_volume", clamped).apply()
     }
 }
+
+/** Pesan status deteksi di bawah kartu lokasi. */
+data class DetectNotice(
+    val message: String,
+    val showManualAction: Boolean = false
+)

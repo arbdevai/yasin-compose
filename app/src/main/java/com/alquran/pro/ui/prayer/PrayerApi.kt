@@ -65,6 +65,27 @@ data class CitiesResponse(
     val data: List<CityJson> = emptyList()
 )
 
+/**
+ * Nominatim reverse geocode (fallback web bila Geocoder Android kosong).
+ * Field address persis yang dipakai web: county / city / town /
+ * regency / state_district / state.
+ */
+@Serializable
+data class NominatimAddressJson(
+    val county: String = "",
+    val city: String = "",
+    val town: String = "",
+    val regency: String = "",
+    val state_district: String = "",
+    val state: String = ""
+)
+
+@Serializable
+data class NominatimResponseJson(
+    val name: String = "",
+    val address: NominatimAddressJson? = null
+)
+
 /** Urutan sholat persis web (urutanSholat di index.html). */
 val PRAYER_ORDER = listOf(
     "imsak" to "Imsak",
@@ -85,17 +106,19 @@ object PrayerApi {
         .followRedirects(true)
         .build()
 
-    private suspend fun get(url: String): String? = withContext(Dispatchers.IO) {
-        try {
-            val request = Request.Builder().url(url).build()
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@withContext null
-                response.body?.string()
+    private suspend fun get(url: String, userAgent: String? = null): String? =
+        withContext(Dispatchers.IO) {
+            try {
+                val builder = Request.Builder().url(url)
+                if (userAgent != null) builder.header("User-Agent", userAgent)
+                client.newCall(builder.build()).execute().use { response ->
+                    if (!response.isSuccessful) return@withContext null
+                    response.body?.string()
+                }
+            } catch (_: Exception) {
+                null
             }
-        } catch (_: Exception) {
-            null
         }
-    }
 
     /** Jadwal hari ini untuk kotaId. Null kalau offline / gagal. */
     suspend fun fetchJadwal(kotaId: String, datePath: String): JadwalDataJson? {
@@ -114,6 +137,27 @@ object PrayerApi {
             json.decodeFromString<CitiesResponse>(body).data
         } catch (_: Exception) {
             emptyList()
+        }
+    }
+
+    /**
+     * Reverse geocode Nominatim (fallback bila Geocoder Android kosong).
+     * URL persis web: zoom=10, addressdetails=1. User-Agent wajib diisi
+     * (kebijakan Nominatim) — tanpa itu request ditolak. Null kalau
+     * offline / gagal.
+     */
+    suspend fun fetchReverseGeocode(lat: Double, lon: Double): NominatimResponseJson? {
+        val url = "https://nominatim.openstreetmap.org/reverse" +
+            "?format=json&lat=$lat&lon=$lon&zoom=10&addressdetails=1"
+        val body = get(
+            url,
+            userAgent = "Al-Quran-Pro/${com.alquran.pro.BuildConfig.VERSION_NAME} " +
+                "(https://github.com/arbdevai/yasin-compose)"
+        ) ?: return null
+        return try {
+            json.decodeFromString<NominatimResponseJson>(body)
+        } catch (_: Exception) {
+            null
         }
     }
 }
