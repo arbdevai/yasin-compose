@@ -337,3 +337,9 @@ Semua hero halaman berikutnya HARUS sama dengan Home v11.2.13: Scaffold status b
   tidak diubah, tanpa migrasi.
 - v11.2.17 (versionCode 27) — revisi fondasi Qur'an selesai. Bagian 3
   BELUM dimulai.
+- **Status CI:** Run 47650183299 HIJAU (2026-12-06, commit 160a6c9
+  "Release v11.2.17"). Release v11.2.17 terbit:
+  https://github.com/arbdevai/yasin-compose/releases/tag/v11.2.17 —
+  APK arm64-v8a 13.614.687 byte (~12,99 MB) + armeabi-v7a 13.613.782
+  byte (~12,99 MB). Verify lokal 0 hard error sebelum push; CI hijau
+  di percobaan pertama, tanpa perbaikan susulan.
