@@ -31,17 +31,20 @@ import com.alquran.pro.ui.theme.YasinColors
 import com.alquran.pro.ui.theme.YasinSansFamily
 
 /**
- * Panel "Log Pembaruan" 1:1 dari update-modal.html + showUpdateModal()
- * (index.html) — overlay gelap, kartu max-width 360 radius 24,
- * judul, badge versi, tanggal, tombol Update Sekarang (aksen oranye
- * SOLID #FF9F0A — di web --ios-blue memang oranye), daftar
- * Peningkatan Fitur (hijau) / Petunjuk Penggunaan (kuning) /
- * Perbaikan Sistem (merah), tombol Tutup di bawah.
- * Dialog, bukan halaman — aturan jarak atas hero tidak berlaku di sini.
+ * Panel "Log Pembaruan" 1:1 gaya web (update-modal.html + showUpdateModal()
+ * di index.html) — overlay gelap, kartu max-width 360 radius 24, judul,
+ * badge versi, tanggal, tombol Update Sekarang (aksen oranye SOLID #FF9F0A
+ * — di web --ios-blue memang oranye), daftar perubahan dari body rilis
+ * GitHub, tombol Tutup di bawah. Dialog, bukan halaman — aturan jarak
+ * atas hero tidak berlaku di sini.
+ *
+ * Perbedaan dari web: tanggal dari published_at GitHub, daftar perubahan
+ * dari body rilis (bukan fitur_baru/petunjuk/bug update.json — sumber itu
+ * sudah diganti GitHub Releases API, lihat UpdateInfo.kt).
  */
 @Composable
 fun UpdateDialog(
-    info: UpdateInfo,
+    info: ReleaseInfo,
     upToDate: Boolean,
     downloading: Boolean,
     progress: Float?,
@@ -108,7 +111,7 @@ fun UpdateDialog(
                         )
                     }
                     Text(
-                        text = "Diperbarui: ${info.tanggal_update}",
+                        text = "Diperbarui: ${info.publishedAt}",
                         fontFamily = YasinSansFamily,
                         fontSize = 13.sp,
                         color = YasinColors.DarkMuted,
@@ -206,20 +209,11 @@ fun UpdateDialog(
                     }
 
                     Spacer(modifier = Modifier.height(20.dp))
+                    // Daftar perubahan dari body rilis GitHub.
                     UpdateSection(
-                        title = "Peningkatan Fitur",
+                        title = "Yang Baru",
                         titleColor = YasinColors.Green,
-                        items = info.fitur_baru
-                    )
-                    UpdateSection(
-                        title = "Petunjuk Penggunaan",
-                        titleColor = YasinColors.Warning,
-                        items = info.petunjuk
-                    )
-                    UpdateSection(
-                        title = "Perbaikan Sistem",
-                        titleColor = YasinColors.Red,
-                        items = info.bug
+                        items = info.changelog
                     )
                 }
 

@@ -10,7 +10,7 @@
 
 ## 2. Lingkup Migrasi (Per Bagian)
 - **Bagian 1 — Home saja (ini):** HomeHero, QuickStrip, section MENU UTAMA, AppGrid 2 kolom 9 tile, Bottom Tab Bar 5 item, TopBar navbar. Default dark mode.
-- **Bagian 2a — In-App Update (selesai, v11.2.14):** auto-check diam-diam update.json, panel Log Pembaruan 1:1 web, izin install di popup awal, download ke cacheDir/update.apk (tidak menumpuk), install via FileProvider. Catatan: update.json produksi masih apk_version 19 < 24, jadi panel update belum muncul sampai update.json dinaikkan (repo Sahalarbani/yasin, jangan ubah tanpa perintah user).
+- **Bagian 2a — In-App Update (selesai, v11.2.14, ROMBAK dari update.json):** deteksi via GitHub Releases API arbdevai/yasin-compose (tag SemVer numerik, aset per ABI), panel Log Pembaruan 1:1 web, izin install di popup awal, download OkHttp streaming ke .part + verifikasi 4 lapis isApkValid(), install via FileProvider. update.json TIDAK dipakai lagi.
 - **Bagian 2 (belum mulai):** Al-Qur'an (daftar surah + detail), Jadwal Sholat.
 - **Bagian 3 (belum mulai):** Tahlil, Tasbih, Hadroh, Doa Tahlil.
 - **Bagian 4 (belum mulai):** Kalender Hijriah, Kalender Jawa, Pengaturan, Bookmark, update checker.

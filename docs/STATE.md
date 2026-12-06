@@ -122,3 +122,50 @@ Semua hero halaman berikutnya HARUS sama dengan Home v11.2.13: Scaffold status b
      ke URL produksi.
 - v11.2.14 (versionCode 24) — In-App Update selesai, Bagian 2
   (Qur'an/Jadwal) BELUM dimulai.
+
+## Bagian 2a ROMBAK — deteksi via GitHub Releases API (2026-12-06, v11.2.14)
+- PENDEKATAN update.json DIBATALKAN sebelum sempat rilis: commit 134f44f
+  ("Release v11.2.14", pendekatan update.json) di-push 08:07 UTC tapi CI
+  run 47626241855 masih in_progress saat rombak di-push — concurrency
+  group workflow membatalkan run lama, jadi v11.2.14 versi update.json
+  TIDAK pernah terbit. Jangan pakai commit itu sebagai referensi.
+- Sumber deteksi SEKARANG: GET https://api.github.com/repos/arbdevai/yasin-compose/releases/latest
+  (skill android-compose-builder references/in_app_updater.md). Tidak perlu
+  lagi menaikkan update.json di repo Sahalarbani/yasin — rilis terbaru CI
+  otomatis jadi sumber update.
+- UpdateInfo.kt: model GithubReleaseJson/GithubAssetJson + ReleaseInfo
+  (tag, version, publishedAt "d MMMM yyyy" dari published_at, changelog
+  dari body rilis, aset terpilih + ukuran). Komparasi SemVer NUMERIK
+  per komponen (compareSemVer) vs BuildConfig.VERSION_NAME — jangan
+  bandingkan string.
+- Pemilihan aset: Build.SUPPORTED_ABIS berurutan, pilih aset yang namanya
+  memuat ABI itu (arm64-v8a / armeabi-v7a). HP 32-bit TIDAK PERNAH
+  mengunduh APK arm64. Kalau tidak ada aset cocok -> panel tidak muncul
+  (manual: toast "Tidak ada pembaruan yang cocok untuk perangkat ini.").
+- Download: OkHttp streaming (timeout 30/60/60, followRedirects +
+  followSslRedirects — GitHub redirect ke CDN), buffer 64KB, tulis ke
+  cacheDir/update.apk.part dulu, JANGAN langsung ke .apk. Koneksi putus
+  -> hapus .part seketika. Sebelum download, cacheDir dipindai: hapus
+  semua .apk + sisa .part lama.
+- Verifikasi isApkValid() 4 lapis persis skill: ukuran >10MB dan selisih
+  dari expectedBytes <=2KB, getPackageArchiveInfo GET_ACTIVITIES or
+  GET_SIGNING_CERTIFICATES (null = rusak), package name persis
+  com.alquran.pro, remoteVersionCode > BuildConfig.VERSION_CODE. Gagal
+  -> file dihapus, user tidak pernah lihat error sistem "parsing package".
+  Baru rename .part -> update.apk setelah lolos.
+- Panel: badge "Versi Baru: X" / "Versi Saat Ini: X", tanggal dari
+  published_at, daftar "Yang Baru" dari body rilis, tombol Update
+  Sekarang oranye solid + progres %, "Pasang Sekarang" setelah selesai.
+  Izin install + notifikasi tetap di popup awal sebelum download
+  (lihat bagian 2a lama di atas). Install via FileProvider, flag
+  install_triggered -> file dihapus saat app dibuka lagi.
+- Cara menguji panel:
+  1. Long-press hero hijau -> cek manual. Di v11.2.14 hasilnya panel
+     "Versi Saat Ini: 11.2.14" (rilis terbaru = versi terpasang) —
+     membuktikan fetch GitHub API + panel jalan.
+  2. Uji alur update penuh: instal v11.2.14, tunggu rilis berikutnya
+     (mis. v11.2.15) terbit -> buka app -> panel "Versi Baru" muncul
+     otomatis, download + verifikasi + install. Tidak ada override
+     URL lagi (cara test update.json dummy sudah dihapus bersama rombak).
+- v11.2.14 (versionCode 24) — In-App Update (GitHub Releases) selesai.
+  Bagian 2 (Qur'an/Jadwal) BELUM dimulai.
