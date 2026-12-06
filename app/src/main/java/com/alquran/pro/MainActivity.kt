@@ -30,8 +30,9 @@ import com.alquran.pro.ui.theme.YasinTheme
  * screenshot APK v11.2.9): tulisan "Al-Qur'an" + bar abu-abunya hilang,
  * karena kelihatan kuno — hero hijau sudah jadi header modern. Deviasi
  * sengaja dari web (.ios-navbar 54px); jangan kembalikan navbar.
- * Jarak atas hero diatur di HomeContent (statusBarsPadding + 8dp,
- * revisi v11.2.11 — 16dp sebelumnya terlalu jauh ke bawah).
+ * Jarak atas hero DIHAPUS sepenuhnya atas permintaan user 2026-12-06
+ * (revisi v11.2.12, eksperimen visual): hero nempel ke atas layar (y=0).
+ * Jangan kembalikan jarak atas tanpa persetujuan user.
  */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {

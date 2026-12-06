@@ -56,3 +56,8 @@
 - Run 47621241494 gagal (mergeReleaseResources, app_name apostrof). Perbaikan di-push commit 5974063 "Release v11.2.9".
 - **Run 47621658841 HIJAU (2026-12-06). Release v11.2.9 terbit:** https://github.com/arbdevai/yasin-compose/releases/tag/v11.2.9 — APK arm64-v8a 12.84 MB + armeabi-v7a 12.84 MB. Visual check user masih tertunda.
 - Repo: https://github.com/arbdevai/yasin-compose (public, main, head 5974063). Keystore baru: ~/workspace/yasin-migration/keystore/yasin-release.keystore, creds di ~/.yasin-release-signing.env (0600), 4 secrets sudah di repo. JANGAN pakai keystore drxtool/slauncher untuk app ini.
+
+## Revisi TopBar & jarak atas hero (user, 2026-12-06)
+- v11.2.10 (commit e2645bb, CI 47622931403 hijau): TopAppBar dihapus seluruhnya atas permintaan user — tulisan "Al-Qur'an" + bar abu-abu hilang (kelihatan kuno; hero hijau jadi header modern). Deviasi sengaja dari web (.ios-navbar 54px), jangan kembalikan navbar. Hero diberi statusBarsPadding + 16dp.
+- v11.2.11 (commit 53cfc1f, CI 47623474589 hijau): hero terlalu ke bawah (jurang hitam ~45dp) + kepotong saat scroll. Padding atas hero 16dp -> 8dp (total ~30dp).
+- v11.2.12 (2026-12-06, eksperimen visual atas permintaan user): jarak atas hero DIHAPUS sepenuhnya — statusBarsPadding() dan padding top 8dp dihapus dari HomeContent, hero NEMPEL ke atas layar (y=0, edge-to-edge). Jangan kembalikan jarak atas tanpa persetujuan user.

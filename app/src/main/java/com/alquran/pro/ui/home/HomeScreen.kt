@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -124,20 +123,18 @@ fun HomeContent(
     onTileClick: (HomeTile) -> Unit = {},
     onQuickActionClick: (QuickAction) -> Unit = {}
 ) {
-    // Tanpa TopBar, Scaffold innerPadding atas = 0. Supaya hero hijau
-    // tidak mepet ke status bar tapi juga tidak terlalu ke bawah
-    // (permintaan user 2026-12-06, revisi v11.2.11): statusBarsPadding
-    // + 8dp saja — total ~30dp dari atas layar ke hero. Versi
-    // sebelumnya (+16dp, total ~45dp) bikin jurang hitam di atas hero
-    // dan hero kepotong saat di-scroll.
+    // Jarak atas hero DIHAPUS sepenuhnya atas permintaan user
+    // 2026-12-06 (revisi v11.2.12, eksperimen visual): statusBarsPadding
+    // dan padding top 8dp dihapus — hero NEMPEL ke atas layar (y=0,
+    // edge-to-edge), biar user bisa lihat seperti apa. Jangan kembalikan
+    // jarak atas tanpa persetujuan user. Scaffold innerPadding atas = 0.
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(YasinColors.DarkBackground)
-            .statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
-            .padding(top = 8.dp, bottom = 12.dp)
+            .padding(bottom = 12.dp)
     ) {
         HomeHero(quote = quote)
         Spacer(modifier = Modifier.height(20.dp))
