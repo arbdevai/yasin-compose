@@ -3,13 +3,14 @@
 ## 1. Identitas Aplikasi
 - **Nama Aplikasi:** Al-Qur'an Pro
 - **Package Name:** com.alquran.pro (sama dengan APK web lama, update seamless tanpa uninstall — update.json repo web)
-- **Version:** 11.2.10 (versionCode 20; 11.2.9/19 = APK Bagian 1 awal, 11.2.10 = revisi hapus TopBar)
+- **Version:** 11.2.14 (versionCode 24; Bagian 2a In-App Update — lihat docs/STATE.md)
 - **Min SDK / Target SDK:** 26 / 36
 - **Arsitektur:** Single-Activity, Jetpack Compose Material3. Data -> ViewModel (StateFlow) -> UI.
 - **Sumber desain:** Sahalarbani/yasin (web WebView) -> Kotlin native 1:1. Token persis di `~/workspace/yasin-migration/DESIGN-TOKENS.md`. JANGAN redesign.
 
 ## 2. Lingkup Migrasi (Per Bagian)
 - **Bagian 1 — Home saja (ini):** HomeHero, QuickStrip, section MENU UTAMA, AppGrid 2 kolom 9 tile, Bottom Tab Bar 5 item, TopBar navbar. Default dark mode.
+- **Bagian 2a — In-App Update (selesai, v11.2.14):** auto-check diam-diam update.json, panel Log Pembaruan 1:1 web, izin install di popup awal, download ke cacheDir/update.apk (tidak menumpuk), install via FileProvider. Catatan: update.json produksi masih apk_version 19 < 24, jadi panel update belum muncul sampai update.json dinaikkan (repo Sahalarbani/yasin, jangan ubah tanpa perintah user).
 - **Bagian 2 (belum mulai):** Al-Qur'an (daftar surah + detail), Jadwal Sholat.
 - **Bagian 3 (belum mulai):** Tahlil, Tasbih, Hadroh, Doa Tahlil.
 - **Bagian 4 (belum mulai):** Kalender Hijriah, Kalender Jawa, Pengaturan, Bookmark, update checker.

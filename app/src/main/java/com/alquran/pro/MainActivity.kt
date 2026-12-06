@@ -1,15 +1,26 @@
 package com.alquran.pro
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.alquran.pro.ui.home.HomeContent
@@ -18,23 +29,64 @@ import com.alquran.pro.ui.home.HomeViewModel
 import com.alquran.pro.ui.home.YasinTabBar
 import com.alquran.pro.ui.theme.YasinColors
 import com.alquran.pro.ui.theme.YasinTheme
+import com.alquran.pro.ui.update.UpdateDialog
+import com.alquran.pro.ui.update.UpdatePermissionDialog
+import com.alquran.pro.ui.update.UpdateViewModel
 
 /**
- * Bagian 1 — Home saja. Single-Activity, Scaffold + contentWindowInsets
- * + padding(innerPadding) sesuai skill. Tidak ada tombol back di layar:
- * tombol back sistem kembali ke tab Home dulu (BackHandler), sesuai
- * referensi ui_ux_system.md. Tab selain Home baru tampil; navigasi ke
- * halaman lain dikerjakan di Bagian 2.
+ * Bagian 1 — Home saja + Bagian 2a In-App Update.
+ * Single-Activity, Scaffold + contentWindowInsets + padding(innerPadding)
+ * sesuai skill. Tidak ada tombol back di layar: tombol back sistem
+ * kembali ke tab Home dulu (BackHandler), sesuai referensi ui_ux_system.md.
+ * Tab selain Home baru tampil; navigasi ke halaman lain dikerjakan di
+ * Bagian 2 (Qur'an/Jadwal).
  *
  * TopAppBar DIHAPUS seluruhnya atas permintaan user 2026-12-06 (feedback
  * screenshot APK v11.2.9): tulisan "Al-Qur'an" + bar abu-abunya hilang,
  * karena kelihatan kuno — hero hijau sudah jadi header modern. Deviasi
  * sengaja dari web (.ios-navbar 54px); jangan kembalikan navbar.
- * Jarak atas hero DIHAPUS sepenuhnya atas permintaan user 2026-12-06
- * (revisi v11.2.12, eksperimen visual): hero nempel ke atas layar (y=0).
- * Jangan kembalikan jarak atas tanpa persetujuan user.
+ * Jarak atas hero v11.2.13 (disetujui user 2026-12-06): Scaffold status
+ * bar inset + 2dp, tanpa statusBarsPadding. Aturan ini berlaku untuk
+ * SEMUA hero halaman berikutnya (user 2026-12-06 14:57 WIB).
+ *
+ * In-App Update (Bagian 2a, 2026-12-06): auto-check diam-diam tiap buka
+ * app (lihat UpdateViewModel); panel hanya muncul kalau ada update baru.
  */
 class MainActivity : ComponentActivity() {
+
+    private val updateViewModel: UpdateViewModel by viewModels()
+
+    // Izin notifikasi (Android 13+) diminta SEBELUM download, supaya
+    // notifikasi "PASANG SEKARANG" bisa tampil. Ditolak pun download
+    // tetap jalan — progres tetap terlihat di panel.
+    private val notificationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            updateViewModel.startDownload()
+        }
+
+    // Kembali dari Settings "install dari sumber tidak dikenal": cek
+    // ulang izin, kalau sudah ada baru lanjut download.
+    private val unknownSourcesLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            updateViewModel.hidePermissionDialog()
+            if (packageManager.canRequestPackageInstalls()) {
+                requestNotificationThenDownload()
+            }
+        }
+
+    private fun requestNotificationThenDownload() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            updateViewModel.startDownload()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -43,9 +95,20 @@ class MainActivity : ComponentActivity() {
                 val viewModel: HomeViewModel = viewModel()
                 val quote by viewModel.quote.collectAsStateWithLifecycle()
                 val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
+                val updateState by updateViewModel.state.collectAsStateWithLifecycle()
+
+                // Auto-check update diam-diam sekali saat app dibuka.
+                LaunchedEffect(Unit) {
+                    updateViewModel.checkForUpdate(manual = false)
+                    updateViewModel.toast.collect { message ->
+                        Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
+                    }
+                }
 
                 BackHandler {
-                    if (selectedTab != HomeTab.HOME) {
+                    if (updateState.panelVisible) {
+                        updateViewModel.dismissPanel()
+                    } else if (selectedTab != HomeTab.HOME) {
                         viewModel.selectTab(HomeTab.HOME)
                     }
                 }
@@ -62,7 +125,47 @@ class MainActivity : ComponentActivity() {
                 ) { innerPadding ->
                     HomeContent(
                         quote = quote,
-                        modifier = Modifier.padding(innerPadding)
+                        modifier = Modifier.padding(innerPadding),
+                        onHeroLongClick = { updateViewModel.checkForUpdate(manual = true) }
+                    )
+                }
+
+                // Panel "Log Pembaruan" — hanya muncul kalau ada update
+                // baru (auto) atau hasil cek manual (baru / sudah terkini).
+                val updateInfo = updateState.info
+                if (updateState.panelVisible && updateInfo != null) {
+                    UpdateDialog(
+                        info = updateInfo,
+                        upToDate = updateState.upToDate,
+                        downloading = updateState.downloading,
+                        progress = updateState.progress,
+                        downloaded = updateState.downloaded,
+                        downloadFailed = updateState.downloadFailed,
+                        onUpdateClick = {
+                            // Izin install DULU, download BELUM dimulai.
+                            if (!packageManager.canRequestPackageInstalls()) {
+                                updateViewModel.showPermissionDialog()
+                            } else {
+                                requestNotificationThenDownload()
+                            }
+                        },
+                        onInstallClick = {
+                            updateViewModel.installUpdate()?.let { startActivity(it) }
+                        },
+                        onDismiss = { updateViewModel.dismissPanel() }
+                    )
+                }
+
+                if (updateState.showPermissionDialog) {
+                    UpdatePermissionDialog(
+                        onOpenSettings = {
+                            val intent = Intent(
+                                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:$packageName")
+                            )
+                            unknownSourcesLauncher.launch(intent)
+                        },
+                        onDismiss = { updateViewModel.hidePermissionDialog() }
                     )
                 }
             }

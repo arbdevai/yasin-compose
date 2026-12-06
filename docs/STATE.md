@@ -66,3 +66,59 @@
 - User setuju versi nempel atas v11.2.12, tapi minta turunin dikit: tambah padding atas 2dp saja. Yang 8dp kemarin kebanyakan, yang 0 terlalu nempel.
 - Fix: HomeContent .padding(bottom = 12.dp) -> .padding(top = 2.dp, bottom = 12.dp). statusBarsPadding() TIDAK dikembalikan.
 - v11.2.13 (versionCode 23) — hero top 2dp.
+
+## Aturan jarak atas hero (2026-12-06 14:57 WIB)
+Semua hero halaman berikutnya HARUS sama dengan Home v11.2.13: Scaffold status bar inset + 2dp, tanpa statusBarsPadding, tanpa padding atas tambahan. Jangan ulangi bug v11.2.10/11.
+
+## Bagian 2a — In-App Update native (2026-12-06, v11.2.14)
+- File baru: ui/update/UpdateInfo.kt (model + fetch update.json, cache no-store),
+  UpdateViewModel.kt (AndroidViewModel: auto-check diam-diam, manual check,
+  download ke cacheDir/update.apk, install via FileProvider),
+  UpdateDialog.kt (panel "Log Pembaruan" 1:1 web + popup izin install),
+  UpdateNotifications.kt (channel + notifikasi "PASANG SEKARANG").
+- Auto-check tiap buka app: coroutine di ViewModel, tanpa loading/spinner/toast.
+  Panel HANYA muncul kalau apk_version > BuildConfig.VERSION_CODE. Offline /
+  fetch gagal -> diam, app jalan normal. Banding langsung ke
+  BuildConfig.VERSION_CODE — JANGAN ulangi bug web (lastAppVersion tidak
+  pernah ditulis -> popup muncul terus).
+- Panel 1:1 web (update-modal.html + showUpdateModal): kartu dark #1C1C1E
+  max-width 360 radius 24, judul "Log Pembaruan", badge "Versi Baru: X"
+  oranye solid #FF9F0A / "Versi Saat Ini: X" hijau #34C759, tanggal,
+  tombol "Update Sekarang" oranye solid, progres % saat download,
+  "Pasang Sekarang" setelah selesai, daftar Fitur (hijau) / Petunjuk
+  (kuning) / Perbaikan (merah), tombol "Tutup".
+- Permission DI POPUP AWAL: ketuk "Update Sekarang" -> cek
+  canRequestPackageInstalls() dulu. Belum diizinkan -> popup penjelasan
+  -> "Buka Pengaturan" (ACTION_MANAGE_UNKNOWN_APP_SOURCES) -> kembali,
+  izin dicek ulang, baru download. POST_NOTIFICATIONS (Android 13+)
+  diminta sebelum download; ditolak pun download tetap jalan (progres
+  tetap di panel). Manifest sudah berisi REQUEST_INSTALL_PACKAGES +
+  POST_NOTIFICATIONS sejak Bagian 1; FileProvider + cache-path sudah ada.
+- Download TANPA NUMPUK: satu file tetap cacheDir/update.apk, file lama
+  dihapus sebelum download. Setelah install dipicu, flag
+  "install_triggered" di SharedPreferences "yasin_update" -> file dihapus
+  saat app dibuka lagi. Notifikasi "PASANG SEKARANG" dikirim saat download
+  selesai (aksi + ketuk badan notifikasi = install langsung).
+- Install: FileProvider + Intent ACTION_VIEW
+  (application/vnd.android.package-archive). Package sama com.alquran.pro
+  -> update seamless tanpa uninstall.
+- PENTING — update.json masih menunjuk rilis lama: sumber
+  https://sahalarbani.github.io/yasin/update.json masih berisi
+  version "11.2.9" / apk_version 19 / apk_url rilis Sahalarbani/yasin,
+  sementara native sudah v11.2.14 / versionCode 24. Jadi auto-update
+  TIDAK akan muncul sekarang (19 < 24, benar). Supaya auto-update jalan
+  di rilis native berikutnya, update.json di repo Sahalarbani/yasin harus
+  dinaikkan ke versionCode + apk_url rilis arbdevai/yasin-compose yang
+  baru. Repo Sahalarbani/yasin TIDAK diubah tanpa perintah user.
+- Cara menguji panel (tanpa ubah desain Home yang sudah disetujui):
+  1. Long-press hero hijau -> cek manual. Sekarang hasilnya panel
+     "Versi Saat Ini: 11.2.9" + tombol disabled "Aplikasi Sudah Terkini"
+     (karena 19 < 24). Nanti pindah ke tombol "Cek Pembaruan" di
+     halaman Pengaturan (Bagian 4).
+  2. Uji panel update beneran: tulis URL json dummy ke file
+     cacheDir/update-url-override.txt (mis. via adb push; json harus
+     berisi apk_version > 24 + apk_url APK yang valid), buka app ->
+     panel "Versi Baru" muncul. Hapus file override untuk kembali
+     ke URL produksi.
+- v11.2.14 (versionCode 24) — In-App Update selesai, Bagian 2
+  (Qur'an/Jadwal) BELUM dimulai.

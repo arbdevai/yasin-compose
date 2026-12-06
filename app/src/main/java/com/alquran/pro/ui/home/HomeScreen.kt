@@ -1,8 +1,10 @@
 package com.alquran.pro.ui.home
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -121,7 +123,12 @@ fun HomeContent(
     quote: HomeQuote,
     modifier: Modifier = Modifier,
     onTileClick: (HomeTile) -> Unit = {},
-    onQuickActionClick: (QuickAction) -> Unit = {}
+    onQuickActionClick: (QuickAction) -> Unit = {},
+    // Long-press hero = cek pembaruan manual (cara test panel update,
+    // lihat docs/STATE.md Bagian 2a). Tidak ada perubahan visual:
+    // hero tetap sama, gesture ini tidak terlihat. Nanti pindah ke
+    // tombol "Cek Pembaruan" di halaman Pengaturan (Bagian 4).
+    onHeroLongClick: () -> Unit = {}
 ) {
     // Jarak atas hero: v11.2.12 nempel atas (0dp) sudah hampir pas menurut
     // user 2026-12-06 14:47 WIB, cuma perlu turun dikit — tambah 2dp saja.
@@ -137,7 +144,7 @@ fun HomeContent(
             .padding(horizontal = 16.dp)
             .padding(top = 2.dp, bottom = 12.dp)
     ) {
-        HomeHero(quote = quote)
+        HomeHero(quote = quote, onLongClick = onHeroLongClick)
         Spacer(modifier = Modifier.height(20.dp))
         QuickStrip(onQuickActionClick = onQuickActionClick)
         SectionLabel(text = "MENU UTAMA")
@@ -150,8 +157,9 @@ fun HomeContent(
 // gradient #085F63 -> #087F67 56% -> #099268, watermark "۞" 7.5rem,
 // lingkaran border 32px, kicker 0.72rem/800, quote Arab 1.75rem lh 1.85,
 // arti 0.88rem lh 1.55, status pill, refresh note 0.7rem/700.
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun HomeHero(quote: HomeQuote) {
+fun HomeHero(quote: HomeQuote, onLongClick: () -> Unit = {}) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -159,6 +167,7 @@ fun HomeHero(quote: HomeQuote) {
             .shadow(12.dp, RoundedCornerShape(32.dp))
             .clip(RoundedCornerShape(32.dp))
             .background(YasinColors.HeroGradient)
+            .combinedClickable(onClick = {}, onLongClick = onLongClick)
             .padding(22.dp)
     ) {
         Text(
