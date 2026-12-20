@@ -66,7 +66,12 @@
   #1C1C1E, ikon Material, nol emoji. Ruang bawah daftar bacaan
   84dp supaya kartu terakhir tidak tertutup toolbar.
 - v11.2.21 (versionCode 31) — cluster Tahlil selesai.
-- **Status CI:** (diisi setelah CI hijau — docs susulan)
+- **Status CI:** Run 50647274866 HIJAU (2026-12-20, commit 567b329
+  "Release v11.2.21", percobaan pertama). Release v11.2.21 terbit:
+  https://github.com/arbdevai/yasin-compose/releases/tag/v11.2.21 —
+  APK arm64-v8a 13.808.259 byte (~13,17 MB) + armeabi-v7a
+  13.807.343 byte (~13,17 MB), terverifikasi via API GitHub.
+  Verify lokal 0 hard error sebelum push.
 
 ## Mini Player + Putar Semua + Repeat/Infinite (2026-12-06, v11.2.18)
 - Perintah parent: mini player 1:1 web, jangan ubah halaman lain,
