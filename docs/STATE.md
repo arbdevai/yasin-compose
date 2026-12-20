@@ -1,5 +1,73 @@
 # Project State & Session Memory — Al-Qur'an Pro (Migrasi Yasin)
 
+## Cluster Menu Tahlil (2026-12-20, v11.2.21)
+- Perintah parent: cluster menu Tahlil lengkap 1:1 web, rilis APK
+  baru. Pengaturan/Bookmark/Hafalan/azan TIDAK dimulai.
+- NAVIGASI: AppDestination + TAHLIL (tab bawah, tab Tahlil aktif),
+  YASIN_TAHLIL / DOA_TAHLIL / HADROH (halaman tile, tidak ada tab
+  aktif). Tile Home "Yasin & Tahlil" / "Doa Tahlil" / "Hadroh"
+  jalan. Back sistem dari keempatnya kembali Home — termasuk
+  Hadroh yang dibuka dari tab Tahlil (pilihan bersih, tanpa
+  back-stack antarhalaman, konsisten halaman tile lain).
+- File baru ui/tahlil/: TahlilData.kt (model + loader aset),
+  TahlilViewModel.kt (state, font prefs, fokus bacaan, Yasin
+  cache-first), TahlilScreens.kt (4 layar + feature-hero +
+  reading-card + toolbar mengambang). Aset baru app/src/main/
+  assets/: tahlil.json + doa-tahlil.json + hadroh.json disalin
+  APA ADANYA dari repo web (md5 identik), dibaca lokal, selalu
+  offline, tidak pernah fetch. Tombol web "Simpan Tahlil Offline"
+  tidak di-port (data sudah di APK).
+- TAB TAHLIL 1:1 #tahlilPage: feature-hero min-height 138 radius
+  24 padding 18 radial+linear #075E54->#087F67 58%->#10A37F
+  watermark ۞ 7rem, kicker RUANG BACAAN, "Bacaan Tahlil",
+  "47 bacaan · Tahlil lengkap". 47 verse-card padding 17 radius
+  20 gap 12: judul oranye bold kalau ada (43), Arab 2rem/32sp
+  lh 2.05 rata kanan, latin oranye 0.86rem kalau ada (4 pertama,
+  key latin memang absen di 43 item lain — default model),
+  terjemahan muted 0.88rem. Bacaan indeks 3 berisi tombol lebar
+  "Buka Daftar Hadroh" bg gray-fill -> halaman Hadroh.
+- HADROH 1:1 #hadrohPage: hero sama (PANDUAN BACAAN / Daftar
+  Hadroh / Panduan ringkas · Siap dibaca), 16 kartu ios-card teks
+  tengah dari hadroh.json (hanya field nama; field ayah web tidak
+  ada di data tapi tetap didukung render), tombol bawah "Lanjut
+  Tahlil" oranye solid -> tab Tahlil scroll ke bacaan indeks 3 +
+  highlight border oranye (web navigateTo('tahlilPage', 3);
+  cacat web loadTahlil return-awal saat sudah termuat sehingga
+  scroll tidak jalan TIDAK di-port). Tab Tahlil dibuka biasa =
+  fokus dibersihkan, tanpa highlight.
+- YASIN & TAHLIL 1:1 yasin-tahlil.html: reading-hero kicker
+  RUANG BACAAN, Yasin="Surah Yasin"/83 ayat · Makkiyah,
+  Tahlil="Bacaan Tahlil"/47 bacaan · Tahlil lengkap. Reading-card
+  radius 20 padding 18x16 gap 14: badge pill "Ayat {n}" /
+  "Bacaan {no}" oranye (bg accent-soft web), judul kanan oranye,
+  Arab lh 2.05 rata kanan, latin oranye 0.86rem, arti muted
+  0.88rem. Toolbar pill kaca mengambang di atas tab bar bawah
+  [Yasin][Tahlil][Doa][A-][A+], seksi aktif oranye solid teks
+  putih, Doa -> Doa Tahlil. A-/A+ langkah 0.2rem min 1.4 max 3.4
+  default 2, prefs "yasin_tahlil" key yasinTahlilFontSize (rem,
+  1rem=16sp). Masuk halaman selalu seksi Yasin (web load awal);
+  ganti seksi scroll ke atas. Audio/mini player tidak ada di web
+  halaman ini, tidak ditambah.
+- DOA TAHLIL 1:1 doa-tahlil.html: hero RUANG DOA / Doa Tahlil /
+  "{n} bagian · Doa tahlil", 7 kartu segmen badge "Bagian {i+1}"
+  + judul kanan + Arab/latin/terjemahan, toolbar
+  [Home][Yasin][A-][A+] (Yasin -> Yasin & Tahlil seksi Yasin,
+  Home -> Home), font pref terpisah doaTahlilFontSize.
+  segment_id data berupa string, bukan int.
+- SURAH YASIN: cache Qur'an existing filesDir/quran_cache/
+  surah_36.json cache-first pola v11.2.17 (cache tampil langsung,
+  refresh background menimpa cache; offline + cache = badge
+  offline; offline tanpa cache = pesan error + Coba lagi).
+  Tidak ada cache kedua. Sudah termuat tidak fetch ulang tiap
+  ganti seksi.
+- Aksen oranye solid #FF9F0A (standalone web biru di-sync
+  appAccentColor oranye). Tanpa TopBar/back layar, hero Scaffold
+  inset + 2dp tanpa statusBarsPadding, dark bg #000 kartu
+  #1C1C1E, ikon Material, nol emoji. Ruang bawah daftar bacaan
+  84dp supaya kartu terakhir tidak tertutup toolbar.
+- v11.2.21 (versionCode 31) — cluster Tahlil selesai.
+- **Status CI:** (diisi setelah CI hijau — docs susulan)
+
 ## Mini Player + Putar Semua + Repeat/Infinite (2026-12-06, v11.2.18)
 - Perintah parent: mini player 1:1 web, jangan ubah halaman lain,
   jangan ubah fondasi offline/qori v11.2.17.

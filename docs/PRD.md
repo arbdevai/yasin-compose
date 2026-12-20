@@ -3,7 +3,7 @@
 ## 1. Identitas Aplikasi
 - **Nama Aplikasi:** Al-Qur'an Pro
 - **Package Name:** com.alquran.pro (sama dengan APK web lama, update seamless tanpa uninstall — update.json repo web)
-- **Version:** 11.2.20 (versionCode 30; menu Tasbih Digital 1:1 web — lihat docs/STATE.md)
+- **Version:** 11.2.21 (versionCode 31; cluster menu Tahlil lengkap 1:1 web — lihat docs/STATE.md)
 - **Min SDK / Target SDK:** 26 / 36
 - **Arsitektur:** Single-Activity, Jetpack Compose Material3. Data -> ViewModel (StateFlow) -> UI.
 - **Sumber desain:** Sahalarbani/yasin (web WebView) -> Kotlin native 1:1. Token persis di `~/workspace/yasin-migration/DESIGN-TOKENS.md`. JANGAN redesign.
@@ -12,7 +12,7 @@
 - **Bagian 1 — Home saja (ini):** HomeHero, QuickStrip, section MENU UTAMA, AppGrid 2 kolom 9 tile, Bottom Tab Bar 5 item, TopBar navbar. Default dark mode.
 - **Bagian 2a — In-App Update (selesai, v11.2.14, ROMBAK dari update.json):** deteksi via GitHub Releases API arbdevai/yasin-compose (tag SemVer numerik, aset per ABI), panel Log Pembaruan 1:1 web, izin install di popup awal, download OkHttp streaming ke .part + verifikasi 4 lapis isApkValid(), install via FileProvider. update.json TIDAK dipakai lagi.
 - **Bagian 2 (selesai, v11.2.15):** Al-Qur'an (daftar 114 surah Equran.id + detail ayat + tafsir + audio murottal per ayat + bookmark + Cari Ayat/MyQuran deep search), Jadwal Sholat (MyQuran v2, jam + countdown, pilih kota, toggle Azan Otomatis + slider volume tersimpan; penjadwalan azan AlarmManager belum).
-- **Bagian 3 (sebagian):** Tasbih selesai v11.2.20 (counter + preset/kustom, riwayat 2 lapis, zen, lock + tombol volume, suara klik/getar, modal pengaturan/database JSON). Tahlil, Hadroh, Doa Tahlil belum mulai.
+- **Bagian 3 (selesai):** Tasbih selesai v11.2.20 (counter + preset/kustom, riwayat 2 lapis, zen, lock + tombol volume, suara klik/getar, modal pengaturan/database JSON). Cluster Tahlil selesai v11.2.21: tab Tahlil (47 bacaan), Hadroh (16 nama + Lanjut Tahlil scroll/highlight bacaan ke-4), Yasin & Tahlil (seksi Yasin 83 ayat cache Qur'an existing + seksi Tahlil, toolbar A-/A+), Doa Tahlil (7 segmen, toolbar Home/Yasin/A-/A+). Data tahlil/hadroh/doa = aset JSON lokal di APK, selalu offline.
 - **Bagian Kalender (selesai, v11.2.19):** Kalender Hijriah & Masehi (konversi Hijriah lokal HijrahDate + koreksi NU/Hilal -3..+3, libur guangrei cache file persisten cache-first, acara Islam offline) + Kalender Jawa (weton/pasaran/neptu lokal persis web, libur & cuti bersama 2026 offline). Navigasi: destinasi halaman dipisah dari tab bawah (AppDestination); halaman tile bukan tab, tidak ada tab aktif.
 - **Bagian 4 (belum mulai):** Pengaturan, Bookmark.
 
@@ -35,7 +35,7 @@
 - Microcopy lugas, sama seperti teks web aslinya.
 
 ## 5. Kebutuhan Teknis
-- Data Quran/Jadwal/Tahlil: Equran.id + MyQuran API (Bagian 2+), data lokal tahlil.json / hadroh.json (Bagian 3).
+- Data Quran/Jadwal: Equran.id + MyQuran API. Tahlil/Hadroh/Doa: aset lokal tahlil.json / hadroh.json / doa-tahlil.json di APK (offline); Surah Yasin memakai cache Qur'an existing surah_36.json cache-first.
 - Storage: DataStore untuk preferensi (aksen, qori, volume azan), Room bila perlu bookmark (Bagian 2+).
 - Update checker: deteksi via GitHub Releases API arbdevai/yasin-compose (tag SemVer numerik, aset per ABI); update.json TIDAK dipakai lagi. JANGAN ulangi bug web (lastAppVersion tidak pernah ditulis sehingga popup muncul terus di web).
 

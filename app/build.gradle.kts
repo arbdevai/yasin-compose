@@ -13,8 +13,8 @@ android {
         applicationId = "com.alquran.pro"
         minSdk = 26
         targetSdk = 36
-        versionCode = 30
-        versionName = "11.2.20"
+        versionCode = 31
+        versionName = "11.2.21"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

@@ -35,6 +35,11 @@ import com.alquran.pro.ui.prayer.PrayerScreen
 import com.alquran.pro.ui.prayer.PrayerViewModel
 import com.alquran.pro.ui.quran.QuranScreen
 import com.alquran.pro.ui.quran.QuranViewModel
+import com.alquran.pro.ui.tahlil.DoaTahlilScreen
+import com.alquran.pro.ui.tahlil.HadrohScreen
+import com.alquran.pro.ui.tahlil.TahlilScreen
+import com.alquran.pro.ui.tahlil.TahlilViewModel
+import com.alquran.pro.ui.tahlil.YasinTahlilScreen
 import com.alquran.pro.ui.tasbih.TasbihScreen
 import com.alquran.pro.ui.tasbih.TasbihViewModel
 import com.alquran.pro.ui.theme.YasinColors
@@ -48,8 +53,9 @@ import com.alquran.pro.ui.update.UpdateViewModel
  * Single-Activity, Scaffold + contentWindowInsets + padding(innerPadding)
  * sesuai skill. Tidak ada tombol back di layar: tombol back sistem
  * kembali ke tab Home dulu (BackHandler), sesuai referensi ui_ux_system.md.
- * Tab Tahlil belum dibangun (Bagian 3) — mengetuknya masih
- * menampilkan Home seperti di Bagian 1. Destinasi halaman dipisah
+ * Cluster Tahlil (v11.2.21): tab Tahlil + tile Yasin & Tahlil /
+ * Doa Tahlil / Hadroh jalan; halaman tile bukan tab bawah.
+ * Destinasi halaman dipisah
  * dari tab bawah (AppDestination, v11.2.19): halaman tile Kalender /
  * Kalender Jawa bukan tab bawah, jadi tidak ada tab yang aktif.
  * Tasbih (v11.2.20): tile + tab membuka halaman yang sama; di halaman
@@ -74,6 +80,7 @@ class MainActivity : ComponentActivity() {
     private val prayerViewModel: PrayerViewModel by viewModels()
     private val calendarViewModel: CalendarViewModel by viewModels()
     private val tasbihViewModel: TasbihViewModel by viewModels()
+    private val tahlilViewModel: TahlilViewModel by viewModels()
 
     // Instance yang sama dengan viewModel() di setContent (store milik
     // Activity), dipegang di sini supaya dispatchKeyEvent bisa membaca
@@ -178,7 +185,14 @@ class MainActivity : ComponentActivity() {
                     bottomBar = {
                         YasinTabBar(
                             selectedTab = selectedTab,
-                            onTabSelected = { viewModel.selectTab(it) }
+                            onTabSelected = { tab ->
+                                // Tab Tahlil dibuka biasa: tanpa
+                                // highlight fokus dari Hadroh.
+                                if (tab == HomeTab.TAHLIL) {
+                                    tahlilViewModel.clearTahlilFocus()
+                                }
+                                viewModel.selectTab(tab)
+                            }
                         )
                     }
                 ) { innerPadding ->
@@ -203,6 +217,41 @@ class MainActivity : ComponentActivity() {
                             viewModel = tasbihViewModel,
                             modifier = Modifier.padding(innerPadding)
                         )
+                        AppDestination.TAHLIL -> TahlilScreen(
+                            viewModel = tahlilViewModel,
+                            onOpenHadroh = {
+                                viewModel.navigateTo(AppDestination.HADROH)
+                            },
+                            modifier = Modifier.padding(innerPadding)
+                        )
+                        AppDestination.HADROH -> HadrohScreen(
+                            viewModel = tahlilViewModel,
+                            onLanjutTahlil = {
+                                // Web navigateTo('tahlilPage', 3):
+                                // scroll + highlight bacaan indeks 3.
+                                tahlilViewModel.focusTahlilBacaan(3)
+                                viewModel.navigateTo(AppDestination.TAHLIL)
+                            },
+                            modifier = Modifier.padding(innerPadding)
+                        )
+                        AppDestination.YASIN_TAHLIL -> YasinTahlilScreen(
+                            viewModel = tahlilViewModel,
+                            onOpenDoa = {
+                                viewModel.navigateTo(AppDestination.DOA_TAHLIL)
+                            },
+                            modifier = Modifier.padding(innerPadding)
+                        )
+                        AppDestination.DOA_TAHLIL -> DoaTahlilScreen(
+                            viewModel = tahlilViewModel,
+                            onHome = { viewModel.backToHome() },
+                            onOpenYasin = {
+                                tahlilViewModel.openYasinTahlil()
+                                viewModel.navigateTo(
+                                    AppDestination.YASIN_TAHLIL
+                                )
+                            },
+                            modifier = Modifier.padding(innerPadding)
+                        )
                         else -> HomeContent(
                             quote = quote,
                             modifier = Modifier.padding(innerPadding),
@@ -222,8 +271,19 @@ class MainActivity : ComponentActivity() {
                                     "Tasbih" -> viewModel.navigateTo(
                                         AppDestination.TASBIH
                                     )
-                                    // Tile lain (Tahlil, Hadroh,
-                                    // Pengaturan) — Bagian 3/4.
+                                    "Yasin & Tahlil" -> {
+                                        tahlilViewModel.openYasinTahlil()
+                                        viewModel.navigateTo(
+                                            AppDestination.YASIN_TAHLIL
+                                        )
+                                    }
+                                    "Doa Tahlil" -> viewModel.navigateTo(
+                                        AppDestination.DOA_TAHLIL
+                                    )
+                                    "Hadroh" -> viewModel.navigateTo(
+                                        AppDestination.HADROH
+                                    )
+                                    // Tile Pengaturan — Bagian 4.
                                 }
                             },
                             onQuickActionClick = { action ->
