@@ -562,3 +562,9 @@ Semua hero halaman berikutnya HARUS sama dengan Home v11.2.13: Scaffold status b
   destinasi aktif bisa dibaca di dispatchKeyEvent. Back handling /
   panel update / halaman lain tidak diubah.
 - v11.2.20 (versionCode 30) — menu Tasbih selesai.
+- **Status CI:** Run 50646130496 HIJAU (2026-12-20, commit b36959e
+  "Release v11.2.20", percobaan pertama). Release v11.2.20 terbit:
+  https://github.com/arbdevai/yasin-compose/releases/tag/v11.2.20 —
+  APK arm64-v8a 13.750.583 byte (~13,11 MB) + armeabi-v7a
+  13.749.671 byte (~13,11 MB), terverifikasi via API GitHub.
+  Verify lokal 0 hard error sebelum push.
