@@ -11,13 +11,16 @@ package com.alquran.pro.ui.home
  * Tab bawah hanya 5 (HomeTab). Halaman tile BUKAN tab bawah, jadi saat
  * destinasi = KALENDER / KALENDER_JAWA tidak ada tab yang ditandai
  * aktif (selectedTab = null) — jangan pura-pura menandai Home aktif.
- * Tab Tahlil/Tasbih belum dibangun: perilakunya tetap seperti lama
- * (konten Home tampil, tab itu yang aktif) sampai halamannya dibuat.
+ * Tasbih (v11.2.20) adalah tile SEKALIGUS tab bawah: destinasi
+ * TASBIH menandai tab Tasbih aktif. Tab Tahlil belum dibangun:
+ * perilakunya tetap seperti lama (konten Home tampil, tab itu yang
+ * aktif) sampai halamannya dibuat.
  */
 enum class AppDestination {
     HOME,
     QURAN,
     JADWAL,
     KALENDER,
-    KALENDER_JAWA
+    KALENDER_JAWA,
+    TASBIH
 }

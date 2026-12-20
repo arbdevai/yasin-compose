@@ -487,3 +487,78 @@ Semua hero halaman berikutnya HARUS sama dengan Home v11.2.13: Scaffold status b
   https://github.com/arbdevai/yasin-compose/releases/tag/v11.2.19 —
   APK arm64-v8a 13.681.872 byte (~13,05 MB) + armeabi-v7a
   13.680.955 byte (~13,05 MB). Verify lokal 0 hard error sebelum push.
+
+## Menu Tasbih Digital (2026-12-20, v11.2.20)
+- Perintah user 2026-12-20 22:46 WIB: bikin menu tasbih (Kalender
+  v11.2.19 disetujui "baguss"). 1:1 web tasbih/ (index.html +
+  style.css + state.js/core.js/settings.js/ui.js).
+  Tahlil/Hadroh/Doa Tahlil/Pengaturan/Bookmark TIDAK dimulai.
+- NAVIGASI: AppDestination.TASBIH ditambah; tile Tasbih + tab bawah
+  Tasbih membuka halaman yang sama, tab Tasbih ditandai aktif
+  (tile sekaligus tab). Back sistem dari Tasbih kembali Home. Tab
+  Tahlil tetap perilaku lama (konten Home, tab aktif).
+- File baru ui/tasbih/: TasbihViewModel.kt (state + logika +
+  feedback), TasbihScreen.kt, TasbihDialogs.kt (kustom, pengaturan,
+  database JSON). res/raw/click.mp3 disalin persis dari web
+  (11.702 byte). Manifest: +izin VIBRATE.
+- STRUKTUR 1:1 web: toast pill atas tengah 3 detik; top-nav jam
+  HH:mm:ss 24px + tombol bulat 42px kunci/gear (top-nav yang kena
+  Scaffold inset + 2dp, urutan web top-nav dulu baru hero); hero
+  min-height 132 radius 24 padding 17 gradient feature watermark
+  ۞, kicker DZIKIR HARIAN, judul nama mode 25px/800, teks ritme,
+  status "{count} dari {target} hitungan"; preset pills scroll
+  horizontal Subhanallah (33) / Alhamdulillah (33) /
+  Allahu Akbar (34) / Atur Custom... (aktif oranye solid); tombol
+  raksasa ring progress 320 lingkaran oranye count/target % (sisa
+  #2C2C2E) + tombol dalam 290 kartu, angka 85px/700, label
+  "Target: {target}" oranye, tekan scale 0.95 (layar sempit ring
+  menyusut proporsional 320:290, angka mengecil kalau >3 digit);
+  Reset Manual lebar penuh radius 20 teks merah; Riwayat Terakhir
+  + Bersihkan merah-soft, daftar "{amount}x ({mode})" + jam.
+- MODAL 1:1 web: Atur Target Kustom (Nama Dzikir + Jumlah Target,
+  Batal/Simpan oranye); Pengaturan (Sistem & Efek: Suara Klik +
+  Getar switch hijau; Fokus Ibadah & Data: Zen Mode switch +
+  Lihat Database History (JSON); Developer Info Instagram
+  sahal_arbani413 / Facebook m.mahfudh.71 / TikTok sahal.arbani /
+  YouTube sahalarbani membuka browser; Tutup); Database JSON
+  Riwayat tinggi 80% layar, daftar bernomor, kosong =
+  "Database riwayat kosong.", Hapus Semua / Tutup.
+- ZEN MODE persis CSS web: top-nav, hero, preset, controls
+  disembunyikan; kartu riwayat TIDAK disembunyikan web jadi tetap
+  tampil; counter scale 1.1 geser ke bawah (margin-top 100),
+  tombol Keluar Zen Mode pill di bawah (di atas tab bar).
+- LOCK MODE: tombol raksasa nonaktif opacity 0.8, ikon kunci merah
+  bg merah-soft, toast "Layar Dikunci. Pakai Tombol Volume." /
+  "Layar Dibuka."
+- LOGIKA PERSIS WEB: prefs "yasin_tasbih" key sama (count 0,
+  target 33, modeName Subhanallah, recentHistory, fullHistory,
+  isSoundOn/isVibrate default true hanya false kalau tersimpan
+  false; zen/lock tidak persisten). increment: count++, kalau
+  >= target feedback target + toast "Target {target} Tercapai!" +
+  simpan riwayat + count=0. Reset manual: count>0 simpan
+  mode+" (Manual)". setMode: count=0, pill aktif pindah, label
+  pill standar. Kustom: nama kosong -> "Custom", hanya simpan
+  jumlah > 0, pill kustom aktif "{nama} ({jumlah})" (label ini
+  juga bertahan setelah restart, diturunkan dari mode+target —
+  web kehilangan labelnya setelah reload). Jumlah tidak valid:
+  web diam saja, native menampilkan pesan "Jumlah target harus
+  lebih dari 0." dan modal tetap terbuka (perbaikan kecil).
+- RIWAYAT 2 LAPIS persis web: entri {amount, mode, time HH:mm:ss}
+  di depan recent; recent > 5 yang terlama pindah ke depan full;
+  Bersihkan memindahkan semua recent ke full urut terlama dulu +
+  toast "Dipindah ke Database JSON."; Hapus Semua hanya full +
+  toast "Database JSON Bersih!". JSON rusak di prefs tidak crash
+  (diperlakukan kosong).
+- FEEDBACK: suara klik via SoundPool dibuat sekali, release di
+  onCleared (bukan MediaPlayer tiap ketuk); getar Vibrator
+  ketukan 35ms, target pola 200-100-200ms (durasi native lama
+  AndroidBridge tidak diketahui, pilihan wajar).
+- TOMBOL VOLUME: MainActivity.dispatchKeyEvent — di halaman
+  Tasbih volume up/down = incrementCount TANPA mengubah volume
+  sistem (pengganti setTasbihMode + INCREMENT_COUNT), satu
+  tekanan satu hitungan (repeat tombol ditahan diabaikan), jalan
+  saat lock mode; di luar Tasbih normal. HomeViewModel dipegang
+  delegate Activity (instance sama dengan setContent) supaya
+  destinasi aktif bisa dibaca di dispatchKeyEvent. Back handling /
+  panel update / halaman lain tidak diubah.
+- v11.2.20 (versionCode 30) — menu Tasbih selesai.

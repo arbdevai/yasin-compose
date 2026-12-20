@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.KeyEvent
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -22,7 +23,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.alquran.pro.ui.calendar.CalendarViewModel
 import com.alquran.pro.ui.calendar.HijriCalendarScreen
 import com.alquran.pro.ui.calendar.JawaCalendarScreen
@@ -35,6 +35,8 @@ import com.alquran.pro.ui.prayer.PrayerScreen
 import com.alquran.pro.ui.prayer.PrayerViewModel
 import com.alquran.pro.ui.quran.QuranScreen
 import com.alquran.pro.ui.quran.QuranViewModel
+import com.alquran.pro.ui.tasbih.TasbihScreen
+import com.alquran.pro.ui.tasbih.TasbihViewModel
 import com.alquran.pro.ui.theme.YasinColors
 import com.alquran.pro.ui.theme.YasinTheme
 import com.alquran.pro.ui.update.UpdateDialog
@@ -46,10 +48,13 @@ import com.alquran.pro.ui.update.UpdateViewModel
  * Single-Activity, Scaffold + contentWindowInsets + padding(innerPadding)
  * sesuai skill. Tidak ada tombol back di layar: tombol back sistem
  * kembali ke tab Home dulu (BackHandler), sesuai referensi ui_ux_system.md.
- * Tab Tahlil/Tasbih belum dibangun (Bagian 3) — mengetuknya masih
+ * Tab Tahlil belum dibangun (Bagian 3) — mengetuknya masih
  * menampilkan Home seperti di Bagian 1. Destinasi halaman dipisah
  * dari tab bawah (AppDestination, v11.2.19): halaman tile Kalender /
  * Kalender Jawa bukan tab bawah, jadi tidak ada tab yang aktif.
+ * Tasbih (v11.2.20): tile + tab membuka halaman yang sama; di halaman
+ * Tasbih tombol volume = increment hitungan (pengganti
+ * setTasbihMode + INCREMENT_COUNT native lama), di luar itu normal.
  *
  * TopAppBar DIHAPUS seluruhnya atas permintaan user 2026-12-06 (feedback
  * screenshot APK v11.2.9): tulisan "Al-Qur'an" + bar abu-abunya hilang,
@@ -68,6 +73,12 @@ class MainActivity : ComponentActivity() {
     private val quranViewModel: QuranViewModel by viewModels()
     private val prayerViewModel: PrayerViewModel by viewModels()
     private val calendarViewModel: CalendarViewModel by viewModels()
+    private val tasbihViewModel: TasbihViewModel by viewModels()
+
+    // Instance yang sama dengan viewModel() di setContent (store milik
+    // Activity), dipegang di sini supaya dispatchKeyEvent bisa membaca
+    // destinasi aktif untuk tombol volume Tasbih.
+    private val homeViewModel: HomeViewModel by viewModels()
 
     // Izin notifikasi (Android 13+) diminta SEBELUM download, supaya
     // notifikasi "PASANG SEKARANG" bisa tampil. Ditolak pun download
@@ -100,12 +111,34 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Tombol volume di halaman Tasbih = incrementCount (web:
+     * AndroidBridge.setTasbihMode + triggerTasbihIncrement ->
+     * INCREMENT_COUNT), TANPA mengubah volume sistem — wajib jalan
+     * terutama saat lock mode. Satu tekanan = satu hitungan
+     * (repeat dari tombol ditahan diabaikan). Di luar halaman Tasbih
+     * tombol volume berperilaku normal.
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val isVolumeKey = event.keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
+            event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
+        if (isVolumeKey &&
+            homeViewModel.destination.value == AppDestination.TASBIH
+        ) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                tasbihViewModel.incrementCount()
+            }
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             YasinTheme(darkTheme = true) {
-                val viewModel: HomeViewModel = viewModel()
+                val viewModel: HomeViewModel = homeViewModel
                 val quote by viewModel.quote.collectAsStateWithLifecycle()
                 val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
                 val destination by viewModel.destination.collectAsStateWithLifecycle()
@@ -166,6 +199,10 @@ class MainActivity : ComponentActivity() {
                             viewModel = calendarViewModel,
                             modifier = Modifier.padding(innerPadding)
                         )
+                        AppDestination.TASBIH -> TasbihScreen(
+                            viewModel = tasbihViewModel,
+                            modifier = Modifier.padding(innerPadding)
+                        )
                         else -> HomeContent(
                             quote = quote,
                             modifier = Modifier.padding(innerPadding),
@@ -182,7 +219,10 @@ class MainActivity : ComponentActivity() {
                                     "Kalender Jawa" -> viewModel.navigateTo(
                                         AppDestination.KALENDER_JAWA
                                     )
-                                    // Tile lain (Tasbih, Tahlil, Hadroh,
+                                    "Tasbih" -> viewModel.navigateTo(
+                                        AppDestination.TASBIH
+                                    )
+                                    // Tile lain (Tahlil, Hadroh,
                                     // Pengaturan) — Bagian 3/4.
                                 }
                             },

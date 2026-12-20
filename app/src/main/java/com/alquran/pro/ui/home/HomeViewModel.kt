@@ -16,8 +16,9 @@ import kotlin.random.Random
  * dari tab bar bawah ([HomeTab]). Halaman tile (Kalender, Kalender
  * Jawa) adalah destinasi sendiri dengan selectedTab = null — tidak
  * ada tab bawah yang ditandai aktif untuk halaman yang bukan tab.
- * Tab Tahlil/Tasbih belum dibangun: perilakunya tetap seperti lama
- * (konten Home tampil, tab itu aktif) sampai halamannya dibuat.
+ * Tasbih (v11.2.20) tile sekaligus tab: destinasi TASBIH menandai
+ * tab Tasbih aktif. Tab Tahlil belum dibangun: perilakunya tetap
+ * seperti lama (konten Home tampil, tab itu aktif).
  */
 class HomeViewModel : ViewModel() {
 
@@ -52,6 +53,7 @@ class HomeViewModel : ViewModel() {
             AppDestination.QURAN -> HomeTab.QURAN
             AppDestination.JADWAL -> HomeTab.JADWAL
             AppDestination.KALENDER, AppDestination.KALENDER_JAWA -> null
+            AppDestination.TASBIH -> HomeTab.TASBIH
         }
     }
 
@@ -61,9 +63,10 @@ class HomeViewModel : ViewModel() {
             HomeTab.HOME -> navigateTo(AppDestination.HOME)
             HomeTab.QURAN -> navigateTo(AppDestination.QURAN)
             HomeTab.JADWAL -> navigateTo(AppDestination.JADWAL)
+            HomeTab.TASBIH -> navigateTo(AppDestination.TASBIH)
             // Belum dibangun (Bagian 3): perilaku lama dipertahankan —
             // konten Home tampil, tab yang diketuk yang aktif.
-            HomeTab.TAHLIL, HomeTab.TASBIH -> {
+            HomeTab.TAHLIL -> {
                 _destination.value = AppDestination.HOME
                 _selectedTab.value = tab
             }

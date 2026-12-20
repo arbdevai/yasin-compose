@@ -3,7 +3,7 @@
 ## 1. Identitas Aplikasi
 - **Nama Aplikasi:** Al-Qur'an Pro
 - **Package Name:** com.alquran.pro (sama dengan APK web lama, update seamless tanpa uninstall — update.json repo web)
-- **Version:** 11.2.19 (versionCode 29; menu Kalender Hijriah + Kalender Jawa 1:1 web — lihat docs/STATE.md)
+- **Version:** 11.2.20 (versionCode 30; menu Tasbih Digital 1:1 web — lihat docs/STATE.md)
 - **Min SDK / Target SDK:** 26 / 36
 - **Arsitektur:** Single-Activity, Jetpack Compose Material3. Data -> ViewModel (StateFlow) -> UI.
 - **Sumber desain:** Sahalarbani/yasin (web WebView) -> Kotlin native 1:1. Token persis di `~/workspace/yasin-migration/DESIGN-TOKENS.md`. JANGAN redesign.
@@ -12,7 +12,7 @@
 - **Bagian 1 — Home saja (ini):** HomeHero, QuickStrip, section MENU UTAMA, AppGrid 2 kolom 9 tile, Bottom Tab Bar 5 item, TopBar navbar. Default dark mode.
 - **Bagian 2a — In-App Update (selesai, v11.2.14, ROMBAK dari update.json):** deteksi via GitHub Releases API arbdevai/yasin-compose (tag SemVer numerik, aset per ABI), panel Log Pembaruan 1:1 web, izin install di popup awal, download OkHttp streaming ke .part + verifikasi 4 lapis isApkValid(), install via FileProvider. update.json TIDAK dipakai lagi.
 - **Bagian 2 (selesai, v11.2.15):** Al-Qur'an (daftar 114 surah Equran.id + detail ayat + tafsir + audio murottal per ayat + bookmark + Cari Ayat/MyQuran deep search), Jadwal Sholat (MyQuran v2, jam + countdown, pilih kota, toggle Azan Otomatis + slider volume tersimpan; penjadwalan azan AlarmManager belum).
-- **Bagian 3 (belum mulai):** Tahlil, Tasbih, Hadroh, Doa Tahlil.
+- **Bagian 3 (sebagian):** Tasbih selesai v11.2.20 (counter + preset/kustom, riwayat 2 lapis, zen, lock + tombol volume, suara klik/getar, modal pengaturan/database JSON). Tahlil, Hadroh, Doa Tahlil belum mulai.
 - **Bagian Kalender (selesai, v11.2.19):** Kalender Hijriah & Masehi (konversi Hijriah lokal HijrahDate + koreksi NU/Hilal -3..+3, libur guangrei cache file persisten cache-first, acara Islam offline) + Kalender Jawa (weton/pasaran/neptu lokal persis web, libur & cuti bersama 2026 offline). Navigasi: destinasi halaman dipisah dari tab bawah (AppDestination); halaman tile bukan tab, tidak ada tab aktif.
 - **Bagian 4 (belum mulai):** Pengaturan, Bookmark.
 
