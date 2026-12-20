@@ -398,3 +398,87 @@ Semua hero halaman berikutnya HARUS sama dengan Home v11.2.13: Scaffold status b
   APK arm64-v8a 13.614.687 byte (~12,99 MB) + armeabi-v7a 13.613.782
   byte (~12,99 MB). Verify lokal 0 hard error sebelum push; CI hijau
   di percobaan pertama, tanpa perbaikan susulan.
+
+## Menu Kalender — Hijriah + Jawa (2026-12-20, v11.2.19)
+- Perintah user 2026-12-20 22:33 WIB: bikin menu kalender. Dua tile
+  Home: "Kalender" (Hijriah, masehi, hari penting) + "Kalender Jawa"
+  (Weton, pasaran, libur, cuti bersama), 1:1 web, fondasi benar.
+  Tahlil/Hadroh/Tasbih/Pengaturan/Bookmark TIDAK dimulai.
+- NAVIGASI DIPERBAIKI (cacat lama): dulu hanya selectedTab, tile
+  Kalender jatuh ke else -> HomeContent. Sekarang destinasi halaman
+  dipisah dari tab bawah: ui/home/AppDestination.kt (HOME, QURAN,
+  JADWAL, KALENDER, KALENDER_JAWA) + HomeViewModel.destination /
+  navigateTo() / backToHome(). Halaman tile BUKAN tab bawah:
+  selectedTab = null (YasinTabBar menerima HomeTab?), tidak ada tab
+  yang ditandai aktif. Tab Tahlil/Tasbih belum dibangun: perilaku
+  lama dipertahankan (konten Home tampil, tab itu aktif). Back
+  sistem: panel update -> detail surah -> hasil Cari Ayat -> Home
+  (dari Kalender/Kalender Jawa langsung Home). Home/Qur'an/Jadwal
+  tidak diubah selain wiring navigasi ini.
+- File baru ui/calendar/: CalendarLogic.kt (logika murni),
+  HolidayRepository.kt (libur guangrei + cache file),
+  CalendarViewModel.kt, CalendarComponents.kt (header bulan +
+  dialog pemilih bulan/tahun), HijriCalendarScreen.kt,
+  JawaCalendarScreen.kt. YasinTheme: +HolidaySoft, JawaAccent(+Soft),
+  JawaDanger(+Soft), JawaLeave(+Soft), JawaGradient.
+- KALENDER HIJRIAH 1:1 kalender.html: hero min-height 176 radius 26
+  padding 20 gradient FeatureGradient watermark ۞, kicker KALENDER
+  HARIAN, tanggal Masehi id-ID 1.4rem/800, tanggal Hijriah
+  0.92rem/700, pill Masehi & Hijriah. Controls radius 20: PILIH
+  BULAN, prev/picker/next 40px, Koreksi NU/Hilal - / nilai (+n) / +
+  dibatasi -3..+3, prefs "yasin_calendar" key "hijriAdj". Grid
+  radius 20: Ahad merah, Jumat hijau, sel min-height 58 radius 11,
+  angka Masehi + angka Hijriah Arab-Indic, hari ini border aksen,
+  Ahad/libur merah + dot (prioritas merah menang atas Jumat),
+  legenda Hari ini / Ahad-libur / Jumat. Panel Hari Penting &
+  Libur (sembunyi kalau kosong), ikon/warna beda libur vs Islam.
+- PERBAIKAN FONDASI Hijriah: konversi LOKAL java.time.chrono.HijrahDate
+  (Umm al-Qura, API 26+), koreksi diterapkan konsisten ke hero +
+  grid + acara Islam. TIDAK pakai API MyQuran seperti hero web, jadi
+  jalan offline, tidak "Gagal memuat API". Nama bulan Hijriah
+  Indonesia: Muharram, Safar, Rabiul Awal, Rabiul Akhir, Jumadil
+  Awal, Jumadil Akhir, Rajab, Sya'ban, Ramadhan, Syawal,
+  Dzulqa'dah, Dzulhijjah. Acara Islam offline persis web: 1-1 Tahun
+  Baru Islam, 1-10 Asyura, 7-27 Isra' Mi'raj, 8-15 Nisfu Sya'ban,
+  9-1 Awal Ramadhan, 9-17 Nuzulul Qur'an, 10-1 Idul Fitri, 12-9
+  Arafah, 12-10 Idul Adha. Dedup acara Islam vs libur dengan
+  normalisasi ejaan (Ramadhan/Ramadan, Idulfitri/Idul Fitri).
+- DATA LIBUR guangrei diverifikasi curl 2026-12-20: calendar.json
+  10.646 byte, map tanggal -> {description: [..], holiday: Boolean,
+  summary: [..]} + kunci "info" bukan tanggal; isi 2026 (28 entri)
+  + 2027 (27). summary adalah ARRAY (web memperlakukannya string).
+  holiday=false = perayaan saja (1 Ramadan, Malam Tahun Baru):
+  TIDAK ditandai merah/dot seperti libur (cacat web tidak di-port),
+  tetap tampil di daftar acara. Cache file persisten
+  filesDir/calendar_cache/hari_libur.json, tulis atomik, cache-first
+  (offline tampil dari cache; belum ada cache + offline = kalender
+  tetap jalan hanya acara Islam, tidak blank). Ganti bulan/koreksi
+  tidak fetch ulang.
+- KALENDER JAWA 1:1 kalender-jawa.html, murni lokal/offline: hero
+  radius 24 padding 20 gradient teal #115E59 -> #0F766E 62% ->
+  #14B8A6, kicker WETON HARI INI, tanggal, weton 1.85rem/850,
+  detail "Neptu X - Siklus weton 35 hari". Navbar/back-btn web
+  TIDAK di-port; aksi "Hari ini" jadi pill kecil di hero. Kartu
+  radius 22 padding 14, header prev/picker/next 42px, Min merah,
+  sel min-height 62 radius 11 (tanggal, pasaran aksen teal,
+  "N {neptu}"), hari ini border aksen, Ahad merah, libur bg
+  danger-soft + dot merah, cuti bg leave-soft ungu + dot ungu,
+  legenda Libur nasional / Cuti bersama. Kartu Libur & Cuti
+  Bersama (tanggal singkat, nama, badge), pesan kosong persis web
+  (2026 vs tahun lain), catatan SKB 3 Menteri 2026 + offline.
+- LOGIKA JAWA persis web: PASARAN [Legi,Pahing,Pon,Wage,Kliwon],
+  epoch 1970-01-01 (epochDay tanggal lokal, anti timezone),
+  pasaran = PASARAN[((hari+3)%5+5)%5], DAY_NEPTU [5,4,3,7,8,6,9],
+  PASARAN_NEPTU Legi5 Pahing9 Pon7 Wage4 Kliwon8. EVENTS_2026
+  disalin persis dari file web: 25 entri (bukan 24), 2026-01-01
+  Tahun Baru s/d 2026-12-25 Kelahiran Yesus Kristus.
+- VERIFIKASI WETON (dihitung ulang dari rumus, cocok semua):
+  2026-12-06 Minggu Pahing neptu 14; 2026-12-20 Minggu Legi
+  neptu 10; 1970-01-01 Kamis Wage neptu 12; 2026-01-01 Kamis
+  Pon neptu 15.
+- Month picker native: prev/next + ketuk nama bulan membuka dialog
+  pemilih bulan/tahun (stepper tahun + grid 12 bulan), tahun
+  dibatasi 1900..2100 (rentang aman HijrahDate). Bulan aktif tiap
+  kalender terpisah. Jarak atas hero kedua kalender = Home v11.2.13
+  (Scaffold inset + 2dp, tanpa statusBarsPadding/TopBar/back layar).
+- v11.2.19 (versionCode 29) — menu Kalender selesai.

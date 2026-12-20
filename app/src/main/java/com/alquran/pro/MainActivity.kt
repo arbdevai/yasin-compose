@@ -23,6 +23,10 @@ import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.alquran.pro.ui.calendar.CalendarViewModel
+import com.alquran.pro.ui.calendar.HijriCalendarScreen
+import com.alquran.pro.ui.calendar.JawaCalendarScreen
+import com.alquran.pro.ui.home.AppDestination
 import com.alquran.pro.ui.home.HomeContent
 import com.alquran.pro.ui.home.HomeTab
 import com.alquran.pro.ui.home.HomeViewModel
@@ -43,7 +47,9 @@ import com.alquran.pro.ui.update.UpdateViewModel
  * sesuai skill. Tidak ada tombol back di layar: tombol back sistem
  * kembali ke tab Home dulu (BackHandler), sesuai referensi ui_ux_system.md.
  * Tab Tahlil/Tasbih belum dibangun (Bagian 3) — mengetuknya masih
- * menampilkan Home seperti di Bagian 1.
+ * menampilkan Home seperti di Bagian 1. Destinasi halaman dipisah
+ * dari tab bawah (AppDestination, v11.2.19): halaman tile Kalender /
+ * Kalender Jawa bukan tab bawah, jadi tidak ada tab yang aktif.
  *
  * TopAppBar DIHAPUS seluruhnya atas permintaan user 2026-12-06 (feedback
  * screenshot APK v11.2.9): tulisan "Al-Qur'an" + bar abu-abunya hilang,
@@ -61,6 +67,7 @@ class MainActivity : ComponentActivity() {
     private val updateViewModel: UpdateViewModel by viewModels()
     private val quranViewModel: QuranViewModel by viewModels()
     private val prayerViewModel: PrayerViewModel by viewModels()
+    private val calendarViewModel: CalendarViewModel by viewModels()
 
     // Izin notifikasi (Android 13+) diminta SEBELUM download, supaya
     // notifikasi "PASANG SEKARANG" bisa tampil. Ditolak pun download
@@ -101,6 +108,7 @@ class MainActivity : ComponentActivity() {
                 val viewModel: HomeViewModel = viewModel()
                 val quote by viewModel.quote.collectAsStateWithLifecycle()
                 val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
+                val destination by viewModel.destination.collectAsStateWithLifecycle()
                 val updateState by updateViewModel.state.collectAsStateWithLifecycle()
 
                 // Auto-check update diam-diam sekali saat app dibuka.
@@ -122,8 +130,12 @@ class MainActivity : ComponentActivity() {
                         quranViewModel.closeDetail()
                     } else if (quranUi.searchResults != null) {
                         quranViewModel.clearSearchResults()
-                    } else if (selectedTab != HomeTab.HOME) {
-                        viewModel.selectTab(HomeTab.HOME)
+                    } else if (destination != AppDestination.HOME ||
+                        selectedTab != HomeTab.HOME
+                    ) {
+                        // Halaman tile (Kalender dll.) dan tab lain
+                        // kembali ke Home.
+                        viewModel.backToHome()
                     }
                 }
 
@@ -137,13 +149,21 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 ) { innerPadding ->
-                    when (selectedTab) {
-                        HomeTab.QURAN -> QuranScreen(
+                    when (destination) {
+                        AppDestination.QURAN -> QuranScreen(
                             viewModel = quranViewModel,
                             modifier = Modifier.padding(innerPadding)
                         )
-                        HomeTab.JADWAL -> PrayerScreen(
+                        AppDestination.JADWAL -> PrayerScreen(
                             viewModel = prayerViewModel,
+                            modifier = Modifier.padding(innerPadding)
+                        )
+                        AppDestination.KALENDER -> HijriCalendarScreen(
+                            viewModel = calendarViewModel,
+                            modifier = Modifier.padding(innerPadding)
+                        )
+                        AppDestination.KALENDER_JAWA -> JawaCalendarScreen(
+                            viewModel = calendarViewModel,
                             modifier = Modifier.padding(innerPadding)
                         )
                         else -> HomeContent(
@@ -156,8 +176,14 @@ class MainActivity : ComponentActivity() {
                                         viewModel.selectTab(HomeTab.QURAN)
                                     }
                                     "Jadwal" -> viewModel.selectTab(HomeTab.JADWAL)
+                                    "Kalender" -> viewModel.navigateTo(
+                                        AppDestination.KALENDER
+                                    )
+                                    "Kalender Jawa" -> viewModel.navigateTo(
+                                        AppDestination.KALENDER_JAWA
+                                    )
                                     // Tile lain (Tasbih, Tahlil, Hadroh,
-                                    // Kalender, Pengaturan) — Bagian 3/4.
+                                    // Pengaturan) — Bagian 3/4.
                                 }
                             },
                             onQuickActionClick = { action ->

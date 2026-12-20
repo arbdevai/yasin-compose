@@ -66,7 +66,9 @@ import com.alquran.pro.ui.theme.YasinSansFamily
 // border-top 0.5px, tab-item width 60px, ikon 1.5rem, label 0.65rem.
 @Composable
 fun YasinTabBar(
-    selectedTab: HomeTab,
+    // Null = halaman tile (Kalender dll.), bukan tab bawah: tidak ada
+    // tab yang ditandai aktif. Lihat AppDestination.
+    selectedTab: HomeTab?,
     onTabSelected: (HomeTab) -> Unit
 ) {
     Box(

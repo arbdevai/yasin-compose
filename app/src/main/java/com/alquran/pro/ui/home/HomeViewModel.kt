@@ -7,18 +7,29 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlin.random.Random
 
 /**
- * State Home, mengikuti renderRandomHomeQuote() di index.html:
- * pilih kutipan acak, jangan ulangi kutipan sebelumnya dalam satu sesi.
- * Web memakai sessionStorage; di sini indeks terakhir disimpan di ViewModel
- * (hidup selama satu sesi proses, sama seperti sessionStorage per tab).
+ * State Home + navigasi aplikasi.
+ *
+ * Kutipan mengikuti renderRandomHomeQuote() di index.html: pilih acak,
+ * jangan ulangi kutipan sebelumnya dalam satu sesi.
+ *
+ * Navigasi (v11.2.19): destinasi halaman ([AppDestination]) dipisah
+ * dari tab bar bawah ([HomeTab]). Halaman tile (Kalender, Kalender
+ * Jawa) adalah destinasi sendiri dengan selectedTab = null — tidak
+ * ada tab bawah yang ditandai aktif untuk halaman yang bukan tab.
+ * Tab Tahlil/Tasbih belum dibangun: perilakunya tetap seperti lama
+ * (konten Home tampil, tab itu aktif) sampai halamannya dibuat.
  */
 class HomeViewModel : ViewModel() {
 
     private val _quote = MutableStateFlow(HomeQuotes[2])
     val quote: StateFlow<HomeQuote> = _quote.asStateFlow()
 
-    private val _selectedTab = MutableStateFlow(HomeTab.HOME)
-    val selectedTab: StateFlow<HomeTab> = _selectedTab.asStateFlow()
+    private val _destination = MutableStateFlow(AppDestination.HOME)
+    val destination: StateFlow<AppDestination> = _destination.asStateFlow()
+
+    /** Tab bawah yang aktif; null = halaman tile (bukan tab bawah). */
+    private val _selectedTab = MutableStateFlow<HomeTab?>(HomeTab.HOME)
+    val selectedTab: StateFlow<HomeTab?> = _selectedTab.asStateFlow()
 
     private var lastQuoteIndex = -1
 
@@ -33,7 +44,34 @@ class HomeViewModel : ViewModel() {
         _quote.value = HomeQuotes[index]
     }
 
+    /** Pindah ke destinasi halaman (tile Home / back sistem). */
+    fun navigateTo(destination: AppDestination) {
+        _destination.value = destination
+        _selectedTab.value = when (destination) {
+            AppDestination.HOME -> HomeTab.HOME
+            AppDestination.QURAN -> HomeTab.QURAN
+            AppDestination.JADWAL -> HomeTab.JADWAL
+            AppDestination.KALENDER, AppDestination.KALENDER_JAWA -> null
+        }
+    }
+
+    /** Ketukan tab bar bawah. */
     fun selectTab(tab: HomeTab) {
-        _selectedTab.value = tab
+        when (tab) {
+            HomeTab.HOME -> navigateTo(AppDestination.HOME)
+            HomeTab.QURAN -> navigateTo(AppDestination.QURAN)
+            HomeTab.JADWAL -> navigateTo(AppDestination.JADWAL)
+            // Belum dibangun (Bagian 3): perilaku lama dipertahankan —
+            // konten Home tampil, tab yang diketuk yang aktif.
+            HomeTab.TAHLIL, HomeTab.TASBIH -> {
+                _destination.value = AppDestination.HOME
+                _selectedTab.value = tab
+            }
+        }
+    }
+
+    /** Back sistem dari halaman mana pun kembali ke Home. */
+    fun backToHome() {
+        navigateTo(AppDestination.HOME)
     }
 }

@@ -71,6 +71,24 @@ object YasinColors {
     val SurahNumberBackground = Color(0x1C0A84FF)
     // Ikon lokasi / kalender (.prayer-location-icon): rgba(10,132,255,0.11).
     val LocationIconBackground = Color(0x1C0A84FF)
+
+    // Kalender Hijriah (kalender.html): sel libur rgba(255,59,48,0.1).
+    val HolidaySoft = Color(0x1AFF3B30)
+    // Kalender Jawa (kalender-jawa.html, dark-mode): aksen teal
+    // #0F766E, danger #DC2626, danger-soft rgba(248,113,113,0.17),
+    // leave #7C3AED, leave-soft rgba(167,139,250,0.17),
+    // accent-soft rgba(45,212,191,0.16).
+    val JawaAccent = Color(0xFF0F766E)
+    val JawaAccentSoft = Color(0x292DD4BF)
+    val JawaDanger = Color(0xFFDC2626)
+    val JawaDangerSoft = Color(0x2BF87171)
+    val JawaLeave = Color(0xFF7C3AED)
+    val JawaLeaveSoft = Color(0x2BA78BFA)
+    // Hero Kalender Jawa: linear-gradient(135deg, #115E59, #0F766E
+    // 62%, #14B8A6). Arah diagonal sebagai perkiraan 135deg.
+    val JawaGradient = Brush.linearGradient(
+        listOf(Color(0xFF115E59), Color(0xFF0F766E), Color(0xFF14B8A6))
+    )
 }
 
 private val DarkScheme = darkColorScheme(
